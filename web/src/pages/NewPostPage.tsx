@@ -19,11 +19,11 @@ import { btn } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 const field =
-  "mt-2 w-full rounded-xl border border-line bg-card/80 px-4 py-3 text-base outline-none transition-[border-color,box-shadow] duration-150 hover:border-[#3a4233] focus-visible:border-board focus-visible:shadow-[0_0_0_4px_rgb(166_212_33/0.12)] aria-[invalid=true]:border-destructive";
+  "mt-2 w-full rounded-[12px] border-2 border-line bg-card/80 px-4 py-3 text-base outline-none transition-[border-color,box-shadow] duration-150 hover:border-line-strong focus-visible:border-board focus-visible:shadow-[4px_4px_0_var(--board)] aria-[invalid=true]:border-destructive";
 const choice = (active: boolean) =>
   cn(
-    "h-11 flex-1 rounded-full border text-sm font-medium transition-[border-color,color,background-color,transform] duration-150 active:scale-[0.97]",
-    active ? "border-foreground bg-foreground text-background" : "border-[#242a1f] text-muted-foreground hover:border-line hover:text-foreground",
+    "h-11 flex-1 rounded-full border-[1.5px] font-mono text-[13px] tracking-[0.04em] uppercase transition-[border-color,color,background-color,transform] duration-150 active:scale-[0.97]",
+    active ? "border-ink bg-paper text-ink" : "border-line text-muted-foreground hover:border-line-strong hover:text-foreground",
   );
 
 // Bangladesh is UTC+6 all year, so a local date + time maps straight onto an ISO string.
@@ -153,7 +153,7 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
         <div>
           <Breadcrumbs className="mb-6" items={[{ label: copy.board, to: copy.path }, { label: copy.postCta }]} />
           {/* Two separate boards, two separate forms: this just hops between them. */}
-          <nav aria-label="What do you need?" className="inline-flex rounded-full border border-[#242a1f] p-1">
+          <nav aria-label="What do you need?" className="inline-flex rounded-full border-2 border-line p-1">
             {(["gk_needed", "opponent_needed"] as const).map((t) => (
               <Link
                 key={t}
@@ -173,7 +173,7 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
           </nav>
 
           <p className="eyebrow mt-8 text-board">{opponent ? "For teams" : "For hosts"} · free · no sign-up</p>
-          <h1 aria-label={copy.postCta} className="mt-3.5 font-display text-[64px] leading-[0.86] font-extrabold uppercase md:text-[88px]">
+          <h1 aria-label={copy.postCta} className="on-pitch mt-3.5 font-display text-[64px] leading-[0.86] font-extrabold uppercase md:text-[88px]">
             <RevealWords text={copy.postCta} />
           </h1>
           <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">
@@ -388,8 +388,8 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
                 <label
                   key={value}
                   className={cn(
-                    "flex cursor-pointer gap-3.5 rounded-2xl border bg-card/80 p-4.5 transition-colors duration-150",
-                    mode === value ? "border-board" : "border-[#242a1f] hover:border-line",
+                    "flex cursor-pointer gap-3.5 rounded-[16px] border-2 bg-card/80 p-4.5 transition-[border-color,box-shadow] duration-150",
+                    mode === value ? "border-board shadow-[4px_4px_0_var(--board)]" : "border-line hover:border-line-strong",
                   )}
                 >
                   <input
@@ -471,7 +471,7 @@ function Preview({
   const bits = [formatLabel(values.format), `${values.duration} min`, !opponent && values.slots > 1 ? `${values.slots} keepers` : null].filter(Boolean);
 
   return (
-    <motion.div layout className="mt-4 overflow-hidden rounded-3xl border border-[#242a1f] bg-card/90 backdrop-blur">
+    <motion.div layout className="paper mt-4 overflow-hidden rounded-[20px]">
       <div className="flex items-end justify-between gap-4 p-6">
         <div className="min-w-0">
           <p className="eyebrow text-subtle">{valid ? formatDay(start) : "Pick a date"}</p>

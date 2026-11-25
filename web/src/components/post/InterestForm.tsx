@@ -37,7 +37,7 @@ export function InterestForm({ post }: { post: PublicPost }) {
 
   if (status === "sent") {
     return (
-      <section aria-labelledby="sent-heading" className="mt-9 rounded-3xl border border-board/40 bg-card p-6 md:p-7">
+      <section aria-labelledby="sent-heading" className="mt-9 paper rounded-[20px] p-6 md:p-7">
         <h2 id="sent-heading" className="font-display text-[34px] leading-none font-extrabold uppercase">
           Sent to {post.host_name}
         </h2>
@@ -82,7 +82,7 @@ export function InterestForm({ post }: { post: PublicPost }) {
   };
 
   return (
-    <section aria-labelledby="interest-heading" className="mt-9 rounded-3xl border border-[#242a1f] bg-card p-5 md:p-7">
+    <section aria-labelledby="interest-heading" className="mt-9 paper rounded-[20px] p-5 md:p-7">
       <h2 id="interest-heading" className="font-display text-[34px] leading-none font-extrabold uppercase">
         {copy.requestAction}
       </h2>

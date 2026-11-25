@@ -83,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             e.preventDefault();
             document.getElementById("main")?.focus();
           }}
-          className="fixed top-3 left-3 z-[80] -translate-y-24 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground transition-transform focus-visible:translate-y-0"
+          className="fixed top-3 left-3 z-[80] -translate-y-24 rounded-[12px] border-2 border-ink bg-primary px-5 py-3 font-semibold text-primary-foreground transition-transform focus-visible:translate-y-0"
         >
           Skip to content
         </a>
@@ -100,7 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         >
           <div className="page-x flex h-17 items-center justify-between gap-6 md:h-20">
-            <Brand className="font-display text-2xl font-extrabold tracking-[0.02em] uppercase md:text-[28px]" />
+            <Brand className="font-logo text-[22px] uppercase md:text-[26px]" />
 
             <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
               {[...PLACES.slice(1), { section: "help" as Section, to: "/help", label: "Help", short: "Help", icon: HelpCircle, tone: "board-site" }].map(
@@ -113,7 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         place.tone,
-                        "relative rounded-full px-3.5 py-2 text-[15px] font-medium transition-colors duration-150",
+                        "relative rounded-full px-3.5 py-2 font-display text-[16px] tracking-[0.05em] uppercase transition-colors duration-150",
                         active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                       )}
                     >
@@ -136,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Magnetic>
                   <Link
                     to={LISTINGS.gk_needed.newPath}
-                    className="board-gk inline-flex h-11 items-center rounded-full border border-board px-5 text-sm font-semibold text-board transition-[color,background-color] duration-150 hover:bg-board hover:text-board-foreground"
+                    className="board-gk press inline-flex h-11 items-center rounded-[12px] border-2 border-board px-5 font-display text-[15px] tracking-[0.05em] text-board uppercase hover:bg-board hover:text-board-foreground hover:shadow-[3px_3px_0_var(--paper)] active:shadow-none"
                   >
                     {LISTINGS.gk_needed.postCta}
                   </Link>
@@ -144,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Magnetic>
                   <Link
                     to={LISTINGS.opponent_needed.newPath}
-                    className="board-opp inline-flex h-11 items-center rounded-full border border-board px-5 text-sm font-semibold text-board transition-[color,background-color] duration-150 hover:bg-board hover:text-board-foreground"
+                    className="board-opp press inline-flex h-11 items-center rounded-[12px] border-2 border-board px-5 font-display text-[15px] tracking-[0.05em] text-board uppercase hover:bg-board hover:text-board-foreground hover:shadow-[3px_3px_0_var(--paper)] active:shadow-none"
                   >
                     {LISTINGS.opponent_needed.postCta}
                   </Link>
@@ -156,7 +156,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-expanded={menuOpen}
                 aria-controls="site-menu"
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
-                className="inline-flex size-11 items-center justify-center rounded-full border border-line transition-colors hover:border-primary hover:text-primary lg:hidden"
+                className="inline-flex size-11 items-center justify-center rounded-[12px] border-2 border-line-strong transition-colors hover:border-primary hover:text-primary lg:hidden"
               >
                 {menuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
               </button>
@@ -211,7 +211,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               whileHover={{ y: -3 }}
               whileTap={{ scale: 0.92 }}
               transition={{ type: "spring", stiffness: 420, damping: 26 }}
-              className="fixed bottom-[calc(var(--tabbar-h)+1rem)] left-4 z-30 inline-flex size-12 items-center justify-center rounded-full border border-line bg-card/90 text-foreground shadow-lg backdrop-blur hover:border-primary hover:text-primary md:right-8 md:bottom-8 md:left-auto"
+              className="sticker [--sticker:var(--primary)] fixed bottom-[calc(var(--tabbar-h)+1rem)] left-4 z-30 inline-flex size-12 items-center justify-center rounded-[14px] bg-paper text-ink md:right-8 md:bottom-8 md:left-auto"
             >
               <ArrowUp aria-hidden="true" className="size-5" />
             </motion.button>
@@ -243,7 +243,7 @@ function TabBar({ section }: { section: Section | null }) {
                 to={place.to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-full flex-col items-center justify-center gap-1 text-[12px] font-semibold transition-colors duration-150",
+                  "relative flex h-full flex-col items-center justify-center gap-1 font-display text-[12px] tracking-[0.06em] uppercase transition-colors duration-150",
                   active ? "text-board" : "text-muted-foreground active:text-foreground",
                 )}
               >
@@ -255,7 +255,7 @@ function TabBar({ section }: { section: Section | null }) {
                   />
                 )}
                 <motion.span
-                  className={cn("relative flex h-8 w-14 items-center justify-center rounded-full", active && "bg-board/15")}
+                  className={cn("relative flex h-8 w-14 items-center justify-center rounded-[10px]", active && "bg-board text-board-foreground shadow-[2px_2px_0_var(--paper)]")}
                   animate={active ? { scale: 1 } : { scale: 0.94 }}
                   whileTap={{ scale: 0.86 }}
                   transition={{ type: "spring", stiffness: 500, damping: 28 }}
@@ -315,7 +315,7 @@ function MobileMenu({ section, onClose }: { section: Section | null; onClose: ()
                     >
                       {item.label}
                       {active && (
-                        <span className="rounded-full border border-board px-2 py-0.5 font-sans text-[11px] font-semibold tracking-[0.12em] text-board">
+                        <span className="-rotate-3 rounded-full bg-board px-2.5 py-0.5 font-mono text-[11px] tracking-[0.1em] text-board-foreground">
                           YOU'RE HERE
                         </span>
                       )}
@@ -339,7 +339,7 @@ function MobileMenu({ section, onClose }: { section: Section | null; onClose: ()
               key={b.newPath}
               to={b.newPath}
               onClick={onClose}
-              className={cn(b.tone, "inline-flex h-14 items-center justify-center rounded-full bg-board text-[17px] font-semibold text-board-foreground")}
+              className={cn(b.tone, "press sticker [--sticker:var(--btn-shadow)] inline-flex h-14 items-center justify-center rounded-[14px] bg-board font-display text-[19px] tracking-[0.04em] text-board-foreground uppercase")}
             >
               {b.postCta}
             </Link>
@@ -380,7 +380,7 @@ function Footer() {
     <footer className="overflow-hidden border-t">
       <div className="page-x grid gap-10 pt-14 pb-8 md:grid-cols-[1.4fr_repeat(3,1fr)] md:pt-20">
         <div>
-          <Brand className="font-display text-[28px] font-extrabold uppercase" />
+          <Brand className="font-logo text-[26px] uppercase" />
           <p className="mt-3 max-w-72 text-[15px] leading-relaxed text-muted-foreground">
             The free board for underground futsal across Bangladesh. No sign-up, no fees, no ads.
           </p>
@@ -410,7 +410,7 @@ function Footer() {
       {/* Watch the wrapper, not the clipped text: a fully clipped element never counts as visible. */}
       <div ref={wordmark} aria-hidden="true" className="relative page-x pb-3 select-none">
         <p
-          className="text-outline font-display text-[15.5vw] leading-[0.92] font-extrabold whitespace-nowrap uppercase xl:text-[11.5rem]"
+          className="text-outline font-logo text-[13vw] leading-[1] whitespace-nowrap uppercase xl:text-[8rem]"
           style={{ "--outline": "var(--line)" } as React.CSSProperties}
         >
           Khelbi Naki?
@@ -421,7 +421,7 @@ function Footer() {
             clipPath: reduce || filled ? "inset(0 0 0 0)" : "inset(0 100% 0 0)",
             transition: reduce ? undefined : "clip-path 1.4s cubic-bezier(0.76, 0, 0.24, 1)",
           }}
-          className="absolute inset-y-0 left-5 font-display text-[15.5vw] leading-[0.92] font-extrabold whitespace-nowrap text-primary uppercase md:left-10 xl:text-[11.5rem]"
+          className="pop-text [--pop-color:var(--brand-shadow)] absolute inset-y-0 left-5 font-logo text-[13vw] leading-[1] whitespace-nowrap text-primary uppercase md:left-10 xl:text-[8rem]"
         >
           Khelbi Naki?
         </p>

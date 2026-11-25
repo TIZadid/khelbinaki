@@ -35,6 +35,14 @@
   /* The current board's colour: brand green outside any board, else the board's own. */
   --board: var(--primary);
   --board-foreground: var(--primary-foreground);
+  /* Sticker look: cream paper, ink outlines, hard shadows with no blur. */
+  --paper: #fff8ca;
+  --ink: #12140f;
+  --pop: 4px;
+  /* Shadow under filled buttons: cream on the dark ground, ink on paper. */
+  --btn-shadow: var(--paper);
+  /* Deep brand green for hard shadows under the glowing brand green. */
+  --brand-shadow: color-mix(in srgb, var(--primary) 38%, var(--ink));
 }
 
 /* Anything that belongs to one board takes its colour: GK Lagbe dark amber, Opponent Lagbe dark green. */
@@ -68,8 +76,12 @@
 }
 
 @theme inline {
-  --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Barlow Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  /* Tall condensed type for headings, numbers and buttons (one weight: never faux-bold it). */
+  --font-display: "Anton", Impact, "Arial Narrow", sans-serif;
+  /* Bubble letters for the logo and the biggest headlines only. */
+  --font-logo: "Bagel Fat One", "Anton", Impact, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -92,6 +104,9 @@
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) - 4px);
@@ -133,13 +148,103 @@
   }
 }
 
-/* Small uppercase section label. */
+/* Small uppercase section label, typewriter style. */
 @utility eyebrow {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted-foreground);
+}
+
+/* Anton and Bagel Fat One come in one weight; never let the browser smear a fake bold. */
+.font-display,
+.font-logo {
+  font-weight: 400;
+  font-synthesis-weight: none;
+}
+
+/* Hard offset shadow under text, like a printed sticker: set --pop-color. */
+.pop-text {
+  text-shadow: 0.045em 0.045em 0 var(--pop-color, var(--ink));
+}
+
+/* The hero's brand word: hard sticker shadow plus the brand glow. */
+.pop-text.glow-pop {
+  text-shadow:
+    0.045em 0.045em 0 var(--pop-color, var(--ink)),
+    0 0 36px color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+/* A sticker: ink outline and a hard shadow in the board's colour (or --sticker). */
+@utility sticker {
+  border: 2px solid var(--ink);
+  box-shadow: var(--pop) var(--pop) 0 var(--sticker, var(--board));
+}
+
+/* Cream paper card. Inside it every colour token flips to ink-on-cream, so the
+   ordinary text-muted-foreground / border-line / bg-card classes keep working. */
+@utility paper {
+  background-color: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--sticker, var(--board));
+  --foreground: var(--ink);
+  --card: #fffdf0;
+  --card-foreground: var(--ink);
+  --muted: #f1e9b8;
+  --muted-foreground: rgb(18 20 15 / 0.72);
+  --subtle: rgb(18 20 15 / 0.6);
+  --secondary: #f1e9b8;
+  --accent: #f1e9b8;
+  --border: rgb(18 20 15 / 0.2);
+  --line: rgb(18 20 15 / 0.28);
+  --input: rgb(18 20 15 / 0.35);
+  --line-strong: rgb(18 20 15 / 0.5);
+  --ring: var(--ink);
+  --btn-shadow: var(--ink);
+}
+/* Board colours are bright for a dark ground; on cream, text in them is darkened to stay readable. */
+.paper .text-board,
+.paper.text-board {
+  color: color-mix(in srgb, var(--board) 62%, var(--ink));
+}
+.paper .text-primary {
+  color: var(--brand-shadow);
+}
+.paper .border-board {
+  border-color: color-mix(in srgb, var(--board) 70%, var(--ink));
+}
+
+/* A strip of tape holding a paper card on (decoration only). */
+.tape {
+  position: relative;
+}
+.tape::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 1.5rem;
+  z-index: 1;
+  width: 5.5rem;
+  height: 1.4rem;
+  background: rgb(232 240 214 / 0.75);
+  transform: rotate(-4deg);
+  pointer-events: none;
+}
+
+/* Press into the shadow: the button drops onto where its shadow was. */
+@utility press {
+  transition-property: transform, box-shadow, filter, background-color, color, border-color;
+  transition-duration: 150ms;
+  &:hover {
+    filter: brightness(1.06);
+  }
+  &:active {
+    transform: translate(var(--pop), var(--pop));
+    box-shadow: 0 0 0 transparent;
+  }
 }
 
 /* Height of the phone tab bar (0 from tablets up); fixed things sit above it. */
@@ -174,9 +279,19 @@
     linear-gradient(to bottom, rgb(10 12 9 / 0.6), rgb(10 12 9 / 0.35));
 }
 
-/* Big display type over the pitch: a faint shadow keeps edges crisp. */
+/* Big display type over the pitch: a hard sticker shadow in the board's colour
+   (brand green outside a board). Words already in the board colour get a deep one. */
 .on-pitch {
-  text-shadow: 0 2px 18px rgb(10 12 9 / 0.85);
+  text-shadow: 0.045em 0.045em 0 var(--pop-color, var(--board));
+}
+/* Anton's capitals are tall: stacked heading lines need a little more room than Barlow did. */
+.on-pitch.font-display {
+  line-height: 1.04;
+}
+.on-pitch .text-board,
+.on-pitch.text-board,
+.on-pitch .text-primary {
+  text-shadow: 0.045em 0.045em 0 color-mix(in srgb, var(--board) 38%, var(--ink));
 }
 
 .pitch-fade {

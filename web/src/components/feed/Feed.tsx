@@ -163,7 +163,7 @@ export function Feed({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={copy.tone === "board-gk" ? "Search area, turf or host" : "Search team, area or turf"}
-                  className="h-12 w-full rounded-full border border-line bg-card/80 pr-11 pl-11 text-base outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-subtle focus-visible:border-board focus-visible:shadow-[0_0_0_4px_color-mix(in_srgb,var(--board)_18%,transparent)]"
+                  className="h-12 w-full rounded-full border-2 border-line bg-card/80 pr-11 pl-11 text-base outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-subtle focus-visible:border-board focus-visible:shadow-[4px_4px_0_var(--board)]"
                 />
                 {query && (
                   <button
@@ -253,7 +253,7 @@ export function Feed({
 
 /** The board's name is the page's h1 on its own page, an h2 in the home page preview. */
 function Heading({ id, level, children }: { id: string; level: 1 | 2; children: React.ReactNode }) {
-  const className = "on-pitch font-display text-[56px] leading-[0.86] font-extrabold uppercase md:text-[96px]";
+  const className = "on-pitch font-display text-[46px] leading-[0.86] uppercase sm:text-[56px] md:text-[96px]";
   return level === 1 ? (
     <h1 id={id} className={className}>
       {children}

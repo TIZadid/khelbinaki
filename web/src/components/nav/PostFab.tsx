@@ -43,7 +43,7 @@ export function PostFab({ type }: { type: ListingType }) {
           <Link
             to={copy.newPath}
             aria-label={copy.postCta}
-            className="flex h-14 items-center overflow-hidden rounded-full bg-board text-board-foreground shadow-[0_14px_40px_-12px_color-mix(in_srgb,var(--board)_70%,transparent)] transition-transform active:scale-95"
+            className="press sticker [--sticker:var(--btn-shadow)] flex h-14 items-center overflow-hidden rounded-[16px] bg-board text-board-foreground"
           >
             <span className="flex size-14 shrink-0 items-center justify-center">
               <Plus aria-hidden="true" className="size-6" strokeWidth={2.6} />
@@ -56,7 +56,7 @@ export function PostFab({ type }: { type: ListingType }) {
                 opacity: compact ? 0 : 1,
               }}
               transition={{ type: "spring", stiffness: 420, damping: 34 }}
-              className="block pr-0 text-[15px] font-semibold whitespace-nowrap"
+              className="block pr-0 font-display text-[17px] tracking-[0.04em] whitespace-nowrap uppercase"
             >
               <span className="block pr-5">{copy.postCta}</span>
             </motion.span>

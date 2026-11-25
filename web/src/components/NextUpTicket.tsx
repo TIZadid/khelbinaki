@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 function TimeBox({ value, label }: { value: string; label: string }) {
   return (
-    <div className="flex-1 overflow-hidden rounded-[14px] bg-muted pt-3 pb-2.5 text-center md:pt-4 md:pb-3">
+    <div className="flex-1 overflow-hidden rounded-[14px] border-2 border-ink bg-ink pt-3 pb-2.5 text-center text-paper md:pt-4 md:pb-3">
       <p className="font-display text-[56px] leading-none font-bold md:text-7xl">
         {/* Each tick slides the old number out and the new one in. */}
         <AnimatePresence mode="popLayout" initial={false}>
@@ -27,7 +27,7 @@ function TimeBox({ value, label }: { value: string; label: string }) {
           </motion.span>
         </AnimatePresence>
       </p>
-      <p className="mt-1 text-[10px] tracking-[0.2em] text-subtle md:mt-1.5 md:text-[11px]">{label}</p>
+      <p className="mt-1 font-mono text-[10px] tracking-[0.16em] text-paper/60 md:mt-1.5 md:text-[11px]">{label}</p>
     </div>
   );
 }
@@ -42,7 +42,7 @@ export function NextUpTicket({ post, now }: { post: PublicPost; now: Date }) {
   const format = formatLabel(post.players_per_side);
 
   return (
-    <article aria-label="Next kick-off" className={`${copy.tone} overflow-hidden rounded-3xl border border-[#242a1f] bg-card/90 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.8)] backdrop-blur`}>
+    <article aria-label="Next kick-off" className={`${copy.tone} paper tape rounded-[20px]`}>
       <div className="flex flex-col gap-4 p-5 md:gap-6 md:px-8 md:pt-7 md:pb-8">
         <div className="eyebrow flex justify-between">
           <span>{copy.board}</span>
@@ -50,13 +50,13 @@ export function NextUpTicket({ post, now }: { post: PublicPost; now: Date }) {
         </div>
         <div className="flex items-center gap-3" role="timer" aria-label={`Starts ${formatCountdown(start, now)}`}>
           <TimeBox {...first} />
-          <span aria-hidden="true" className="font-display text-4xl text-[#3a4233] md:text-5xl">
+          <span aria-hidden="true" className="font-display text-4xl text-subtle md:text-5xl">
             :
           </span>
           <TimeBox {...second} />
         </div>
       </div>
-      <div className="flex flex-col gap-4 border-t border-dashed border-line p-5 md:gap-5 md:px-8 md:pt-7 md:pb-8">
+      <div className="flex flex-col gap-4 border-t-2 border-dashed border-line p-5 md:gap-5 md:px-8 md:pt-7 md:pb-8">
         <div className="flex items-end justify-between gap-4">
           <div className="min-w-0">
             <Link to={postPath(post.id)} className="font-display text-[38px] leading-none font-bold hover:text-board md:text-[44px]">

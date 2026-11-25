@@ -188,7 +188,7 @@ export function HelpPage() {
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pt-8 pb-24 md:px-10 md:pt-10">
       <Breadcrumbs items={[{ label: "Help" }]} />
-      <h1 className="mt-6 font-display text-7xl leading-[0.86] font-extrabold uppercase">Help</h1>
+      <h1 className="on-pitch mt-6 font-display text-7xl leading-[0.86] font-extrabold uppercase">Help</h1>
       <p className="mt-3 text-[17px] text-muted-foreground">Short answers to common questions. Tap a question to open it.</p>
 
       <label htmlFor="help-search" className="sr-only">
@@ -202,7 +202,7 @@ export function HelpPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Type a question, e.g. “delete post”"
-          className="h-14 w-full rounded-full border border-line bg-card/80 pr-12 pl-12 text-[17px] outline-none transition-[border-color,box-shadow] placeholder:text-subtle focus-visible:border-primary focus-visible:shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_18%,transparent)]"
+          className="h-14 w-full rounded-full border-2 border-line bg-card/80 pr-12 pl-12 text-[17px] outline-none transition-[border-color,box-shadow] placeholder:text-subtle focus-visible:border-primary focus-visible:shadow-[4px_4px_0_var(--primary)]"
         />
         {query && (
           <button

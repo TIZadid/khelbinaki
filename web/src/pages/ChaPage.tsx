@@ -16,7 +16,7 @@ export function ChaPage() {
     <div className="mx-auto w-full max-w-xl px-5 pt-10 pb-20 md:px-10">
       <Breadcrumbs className="mb-6" items={[{ label: "Buy me a cha" }]} />
       <p className="eyebrow text-primary">Optional, always</p>
-      <h1 className="mt-3.5 flex items-center gap-3 font-display text-6xl leading-[0.88] font-extrabold uppercase">
+      <h1 className="on-pitch mt-3.5 flex items-center gap-3 font-display text-6xl leading-[0.88] font-extrabold uppercase">
         Buy me a cha
         <Coffee aria-hidden="true" className="size-10 text-primary" />
       </h1>
@@ -25,7 +25,7 @@ export function ChaPage() {
         you a keeper or a team to play, a cup of tea is always welcome.
       </p>
 
-      <section aria-labelledby="bkash-heading" className="mt-8 rounded-3xl border border-[#242a1f] bg-card p-5 md:p-7">
+      <section aria-labelledby="bkash-heading" className="mt-8 paper rounded-[20px] p-5 md:p-7">
         <h2 id="bkash-heading" className="font-display text-[34px] leading-none font-extrabold uppercase">
           bKash
         </h2>

@@ -233,7 +233,16 @@ focus rings always show; prefer wrapping (`line-clamp-2`) over truncating on pho
 
 ## Frontend design (redesign 2026-09-23)
 
-Dark pitch + lime + Barlow stays the theme. Motion stack: `motion` (Framer Motion)
+Dark pitch + lime stays the theme. **Look and type (owner, 2026-11-25), taken from the
+owner's ef_football project:** a sticker/zine feel — ink outlines, hard offset shadows with
+no blur, buttons that press into their shadow (`press`, `sticker` utilities), cream `paper`
+cards (the `paper` utility flips every colour token to ink-on-cream, so ordinary classes
+keep working inside it; `tape` adds the strip of tape). Fonts: **Bagel Fat One**
+(`font-logo`: logo and the hero/footer wordmark only), **Anton** (`font-display`: headings,
+numbers, buttons; one weight, never faux-bold), **Bricolage Grotesque** (body), **Space
+Mono** (`font-mono`: eyebrows, chips, small tags). Big headings use `on-pitch`, a hard
+shadow in the board colour. Keep the site's own colours; never bring in ef_football's
+coffee/rosewood. Motion stack: `motion` (Framer Motion)
 for reveals/layout/scroll-linked effects, `lenis` smooth scroll (mouse/trackpad only,
 off for touch and reduced motion; go through `web/src/lib/smoothScroll.ts`, never
 call `window.scrollTo` directly), and a three.js football in the hero

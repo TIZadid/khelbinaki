@@ -33,12 +33,12 @@ export function Toaster() {
             exit={{ opacity: 0, y: 12, scale: 0.96, transition: { duration: 0.2 } }}
             transition={{ type: "spring", stiffness: 420, damping: 30 }}
             className={cn(
-              "flex items-center gap-2.5 rounded-full border bg-card/95 px-5 py-3 text-[15px] font-semibold shadow-[0_20px_50px_-20px_rgb(0_0_0/0.9)] backdrop-blur",
-              t.tone === "ok" ? "border-primary/40" : "border-destructive/60",
+              "paper flex items-center gap-2.5 rounded-[14px] px-5 py-3 text-[15px] font-semibold",
+              t.tone === "ok" ? "[--sticker:var(--primary)]" : "[--sticker:var(--destructive)]",
             )}
           >
             {t.tone === "ok" ? (
-              <CheckCircle2 aria-hidden="true" className="size-5 text-primary" />
+              <CheckCircle2 aria-hidden="true" className="size-5 text-[color:var(--brand-shadow)]" />
             ) : (
               <AlertCircle aria-hidden="true" className="size-5 text-destructive" />
             )}

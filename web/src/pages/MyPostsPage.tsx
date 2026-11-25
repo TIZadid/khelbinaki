@@ -48,7 +48,7 @@ export function MyPostsPage() {
     <div className="mx-auto w-full max-w-2xl px-5 pt-8 pb-24 md:px-10 md:pt-10">
       <Breadcrumbs className="mb-6" items={[{ label: "Me", to: "/me" }, { label: "My posts" }]} />
       <p className="eyebrow text-primary">Saved on this phone</p>
-      <h1 className="mt-3.5 font-display text-7xl leading-[0.86] font-extrabold uppercase">My posts</h1>
+      <h1 className="on-pitch mt-3.5 font-display text-7xl leading-[0.86] font-extrabold uppercase">My posts</h1>
       <p className="mt-3 text-muted-foreground">
         Posts made on this phone, or whose manage link you opened here — and, if you continue with Telegram, every post
         you made signed in. Each is cleared two days after its match.

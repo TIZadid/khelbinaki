@@ -14,7 +14,7 @@ import { LISTINGS, LISTING_TYPES, type ListingType } from "@/lib/listing";
 import { cn } from "@/lib/utils";
 
 const field =
-  "mt-2 w-full rounded-xl border border-line bg-card/80 px-4 py-3 text-base outline-none focus-visible:border-primary";
+  "mt-2 w-full rounded-[12px] border-2 border-line bg-card/80 px-4 py-3 text-base outline-none transition-[border-color,box-shadow] focus-visible:border-board focus-visible:shadow-[4px_4px_0_var(--board)]";
 
 // "/alerts?board=opp" (from a board's "Get alerts" link) makes sure that board is on.
 function initialPrefs(): AlertPrefs {
@@ -72,7 +72,7 @@ export function AlertsPage() {
     <div className="mx-auto w-full max-w-2xl px-5 pt-8 pb-24 md:px-10 md:pt-10">
       <Breadcrumbs className="mb-6" items={[{ label: "Alerts" }]} />
       <p className="eyebrow text-primary">Free · no account · stop any time</p>
-      <h1 aria-label="Alerts" className="mt-3.5 font-display text-7xl leading-[0.86] font-extrabold uppercase md:text-8xl">
+      <h1 aria-label="Alerts" className="on-pitch mt-3.5 font-display text-7xl leading-[0.86] font-extrabold uppercase md:text-8xl">
         <RevealWords text="Alerts" />
       </h1>
       <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">
@@ -93,8 +93,8 @@ export function AlertsPage() {
                   onClick={() => toggleBoard(board)}
                   className={cn(
                     copy.tone,
-                    "flex items-start gap-3.5 rounded-2xl border bg-card/80 p-4.5 text-left transition-colors duration-150",
-                    on ? "border-board" : "border-[#242a1f] hover:border-line",
+                    "flex items-start gap-3.5 rounded-[16px] border-2 bg-card/80 p-4.5 text-left transition-[border-color,box-shadow] duration-150",
+                    on ? "border-board shadow-[4px_4px_0_var(--board)]" : "border-line hover:border-line-strong",
                   )}
                 >
                   <span

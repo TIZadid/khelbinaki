@@ -40,7 +40,7 @@ export function ManagePage({ id }: { id: string }) {
   if (!token) {
     return (
       <div className="mx-auto w-full max-w-xl px-5 py-16 md:px-10">
-        <h1 className="font-display text-5xl font-extrabold uppercase">Manage link needed</h1>
+        <h1 className="on-pitch font-display text-5xl font-extrabold uppercase">Manage link needed</h1>
         <p className="mt-4 text-muted-foreground">
           This page opens with the private link you got when you posted. Open it on the phone you posted from, find it
           wherever you saved it, or post again.
@@ -147,7 +147,7 @@ function ManageView({
   if (deleteStep === "done") {
     return (
       <div className={cn(board.tone, "py-6")}>
-        <h1 className="font-display text-6xl leading-[0.9] font-extrabold uppercase">Deleted</h1>
+        <h1 className="on-pitch font-display text-6xl leading-[0.9] font-extrabold uppercase">Deleted</h1>
         <p className="mt-3 text-muted-foreground">The post and any requests sent to it are gone for good.</p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link to="/my-posts" className={btn.outline}>
@@ -164,7 +164,7 @@ function ManageView({
   return (
     <div className={board.tone}>
       {fresh && (
-        <section aria-labelledby="save-heading" className="mb-8 rounded-3xl border-2 border-board p-5 md:p-6">
+        <section aria-labelledby="save-heading" className="mb-8 rounded-[20px] border-2 border-board shadow-[6px_6px_0_var(--board)] p-5 md:p-6">
           <h2 id="save-heading" className="font-display text-[30px] leading-none font-extrabold uppercase">
             Save this page's link
           </h2>
@@ -194,7 +194,7 @@ function ManageView({
           {filled ? board.filledBadge : "Open"}
         </span>
       </div>
-      <h1 className="mt-3 font-display text-[56px] leading-[0.9] font-extrabold uppercase">
+      <h1 className="on-pitch mt-3 font-display text-[56px] leading-[0.9] font-extrabold uppercase">
         {opponent ? (post.team_name ?? post.area) : post.area} · {formatTime(start)}
       </h1>
       <p className="mt-2 text-muted-foreground">
@@ -209,7 +209,7 @@ function ManageView({
           .join(" · ")}
       </p>
 
-      <section aria-labelledby="share-heading" className="mt-8 rounded-3xl bg-board p-5 text-board-foreground md:p-6">
+      <section aria-labelledby="share-heading" className="sticker [--sticker:var(--btn-shadow)] mt-8 rounded-[20px] bg-board p-5 text-board-foreground md:p-6">
         <h2 id="share-heading" className="font-display text-[34px] leading-none font-extrabold uppercase">
           Share your post
         </h2>

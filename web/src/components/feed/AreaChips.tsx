@@ -43,14 +43,14 @@ export function AreaChips({
         aria-pressed={active}
         onClick={() => onSelect(key)}
         className={cn(
-          "relative isolate h-11 shrink-0 snap-start rounded-full border px-[18px] text-[15px] font-medium whitespace-nowrap transition-[color,border-color,transform] active:scale-[0.96]",
-          active ? "border-transparent text-background" : "border-[#242a1f] text-muted-foreground hover:border-line hover:text-foreground",
+          "relative isolate h-11 shrink-0 snap-start rounded-full border-[1.5px] px-[18px] font-mono text-[13px] tracking-[0.04em] whitespace-nowrap uppercase transition-[color,border-color,transform] active:scale-[0.96]",
+          active ? "border-ink text-ink" : "border-line text-muted-foreground hover:border-line-strong hover:text-foreground",
         )}
       >
         {active && (
           <motion.span
             layoutId={layoutId}
-            className="absolute inset-0 -z-10 rounded-full bg-foreground"
+            className="absolute inset-0 -z-10 rounded-full bg-paper"
             transition={{ type: "spring", stiffness: 420, damping: 34 }}
           />
         )}

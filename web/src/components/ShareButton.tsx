@@ -59,7 +59,7 @@ export function ShareButton({
             role="dialog"
             aria-modal="true"
             aria-labelledby="share-dialog-heading"
-            className="fixed inset-x-0 bottom-0 z-40 rounded-t-[28px] border-t border-line bg-card px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] text-left md:inset-0 md:m-auto md:h-fit md:max-w-md md:rounded-3xl md:border md:p-7"
+            className="fixed inset-x-0 bottom-0 z-40 paper rounded-t-[24px] px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] text-left md:inset-0 md:m-auto md:h-fit md:max-w-md md:rounded-[24px] md:p-7"
           >
             <div className="flex items-center justify-between gap-4">
               <h2 id="share-dialog-heading" className="font-display text-[34px] leading-none font-extrabold uppercase">

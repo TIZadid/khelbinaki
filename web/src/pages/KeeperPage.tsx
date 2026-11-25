@@ -42,7 +42,7 @@ export function KeeperPage() {
     <div className="board-gk mx-auto w-full max-w-xl px-5 pt-8 pb-20 md:px-10 md:pt-10">
       <Breadcrumbs className="mb-6" items={[{ label: "Me", to: "/me" }, { label: "Keeper profile" }]} />
       <p className="eyebrow text-board">GK Lagbe · for goalkeepers</p>
-      <h1 className="mt-3.5 font-display text-6xl leading-[0.88] font-extrabold uppercase">Your keeper profile</h1>
+      <h1 className="on-pitch mt-3.5 font-display text-6xl leading-[0.88] font-extrabold uppercase">Your keeper profile</h1>
       <p className="mt-3 text-muted-foreground">
         Save your details once and they fill in "I'm interested" for you. A host only sees them when you send a
         request.{" "}
@@ -60,7 +60,7 @@ export function KeeperPage() {
       {/* Remount when the sign-in state changes, so the form shows the account's details. */}
       <ProfileForm key={account.status} account={signedIn} />
 
-      <section aria-labelledby="alerts-link-heading" className="mt-10 rounded-3xl border border-[#242a1f] bg-card p-5 md:p-7">
+      <section aria-labelledby="alerts-link-heading" className="mt-10 paper rounded-[20px] p-5 md:p-7">
         <h2 id="alerts-link-heading" className="font-display text-[34px] leading-none font-extrabold uppercase">
           Get alerts
         </h2>
@@ -131,7 +131,7 @@ function ProfileForm({ account }: { account: Account | null }) {
 
   return (
     <>
-      <div className="mt-8 rounded-3xl border border-[#242a1f] bg-card p-6 sm:p-8">
+      <div className="mt-8 paper rounded-[20px] p-6 sm:p-8">
         <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
           <div>
             <label htmlFor="keeper-name" className={labelStyle}>

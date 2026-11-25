@@ -24,7 +24,7 @@ export function MePage() {
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pt-8 pb-24 md:px-10 md:pt-10">
       <Breadcrumbs items={[{ label: "Me" }]} />
-      <h1 className="mt-6 font-display text-7xl leading-[0.86] font-extrabold uppercase">Me</h1>
+      <h1 className="on-pitch mt-6 font-display text-7xl leading-[0.86] font-extrabold uppercase">Me</h1>
       <p className="mt-3 text-[17px] text-muted-foreground">Your profile, your posts and your alerts — all in one place.</p>
 
       <div className="board-site mt-8">
@@ -66,7 +66,7 @@ function Row({ to, icon, title, detail, tone = "board-site" }: { to: string; ico
     <li className={tone}>
       <Link
         to={to}
-        className="group flex items-center gap-4 rounded-2xl border border-[#242a1f] bg-card/80 p-4 transition-[border-color,transform] duration-200 hover:border-board active:scale-[0.99] md:p-5"
+        className="group flex items-center gap-4 rounded-[16px] border-2 border-line bg-card/80 p-4 transition-[border-color,box-shadow,transform] duration-200 hover:border-board hover:shadow-[4px_4px_0_var(--board)] active:scale-[0.99] md:p-5"
       >
         <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-board/15 text-board" aria-hidden="true">
           {icon}

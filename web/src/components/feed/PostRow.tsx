@@ -8,7 +8,7 @@ import { formatCountdown, formatTime, isStartingSoon } from "@/lib/time";
 import { btn } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
-export const pill = "rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-[0.12em] uppercase";
+export const pill = "rounded-full border-[1.5px] px-2.5 py-1 font-mono text-[11px] tracking-[0.08em] uppercase";
 
 /**
  * One post on a board: a thin-ruled row. Phones stack it; desktop lays it out as

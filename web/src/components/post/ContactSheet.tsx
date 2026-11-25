@@ -64,7 +64,7 @@ export function ContactSheet({ post, onClose }: { post: PublicPost; onClose: () 
         role="dialog"
         aria-modal="true"
         aria-labelledby="contact-heading"
-        className="fixed inset-x-0 bottom-0 z-[55] rounded-t-[28px] border-t border-line bg-card px-5 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] md:inset-0 md:m-auto md:h-fit md:max-w-lg md:rounded-3xl md:border md:px-8 md:pt-6 md:pb-8"
+        className="fixed inset-x-0 bottom-0 z-[55] paper rounded-t-[24px] px-5 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] md:inset-0 md:m-auto md:h-fit md:max-w-lg md:rounded-[24px] md:px-8 md:pt-6 md:pb-8"
       >
         <div aria-hidden="true" className="mx-auto h-1 w-11 rounded-full bg-[#3a4233] md:hidden" />
         <div className="mt-5 flex items-start justify-between gap-4 md:mt-0">

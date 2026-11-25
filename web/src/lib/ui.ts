@@ -1,8 +1,9 @@
-// Shared button looks. Lime (primary) is for the one main action on a screen.
+// Shared button looks: stickers with an ink outline and a hard shadow that they
+// press into. The board colour (primary) is for the one main action on a screen.
 export const btn = {
   primary:
-    "inline-flex h-14 items-center justify-center gap-2.5 rounded-full bg-board px-7 text-[17px] font-semibold text-board-foreground transition-all duration-200 hover:bg-board/90 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
+    "press sticker [--sticker:var(--btn-shadow)] inline-flex h-14 items-center justify-center gap-2.5 rounded-[14px] bg-board px-7 font-display text-[19px] tracking-[0.04em] text-board-foreground uppercase",
   outline:
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-line px-[18px] text-sm font-semibold transition-all duration-200 hover:border-board hover:text-board motion-safe:active:scale-[0.98]",
-  icon: "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line transition-all duration-200 hover:border-board hover:text-board motion-safe:active:scale-[0.95]",
+    "press inline-flex h-11 items-center justify-center gap-2 rounded-[12px] border-2 border-line-strong px-[18px] font-display text-[15px] tracking-[0.05em] uppercase hover:border-board hover:text-board hover:shadow-[3px_3px_0_var(--board)] active:shadow-none",
+  icon: "press inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] border-2 border-line-strong hover:border-board hover:text-board hover:shadow-[3px_3px_0_var(--board)] active:shadow-none",
 };

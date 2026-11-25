@@ -64,7 +64,10 @@ export function HomePage() {
   return (
     <>
       <Hero state={state} openOf={openOf} />
-      <Marquee items={marquee} />
+      {/* The tilted band pokes past both edges; clip sideways only, so its shadow still shows. */}
+      <div className="overflow-x-clip py-4">
+        <Marquee items={marquee} />
+      </div>
 
       {next && (
         <section aria-labelledby="next-heading" className="page-x grid items-center gap-10 pt-20 md:grid-cols-[1fr_27.5rem] md:gap-16 md:pt-28">
@@ -140,10 +143,10 @@ function Hero({ state, openOf }: { state: AsyncState<PublicPost[]>; openOf: (typ
         <h1
           id="hero-heading"
           aria-label="Khelbi Naki?"
-          className="on-pitch font-display text-[clamp(4.5rem,21vw,13rem)] md:text-[14vw] xl:text-[13rem] leading-[0.8] font-extrabold tracking-[-0.015em] uppercase"
+          className="font-logo text-[clamp(3.6rem,17vw,11rem)] leading-[0.92] uppercase md:text-[11vw] xl:text-[11rem]"
         >
-          <RevealWords text="Khelbi" className="block" />
-          <RevealWords text="Naki?" className="glow block" wordClassName="text-primary" delay={0.12} />
+          <RevealWords text="Khelbi" className="pop-text block [--pop-color:var(--brand-shadow)]" />
+          <RevealWords text="Naki?" className="pop-text glow-pop block [--pop-color:var(--brand-shadow)]" wordClassName="text-primary" delay={0.12} />
         </h1>
 
         <FadeUp delay={0.15}>
@@ -201,11 +204,11 @@ function LaneCard({ type, count, n }: { type: ListingType; count: number | null;
     <Spotlight
       className={cn(
         copy.tone,
-        "group flex h-full flex-col rounded-3xl border border-[#242a1f] bg-card/85 backdrop-blur-md transition-[border-color,transform] duration-300 hover:border-line has-[a:active]:scale-[0.985]",
+        "paper group flex h-full flex-col rounded-[18px] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[8px_8px_0_var(--board)] has-[a:active]:scale-[0.985]",
       )}
     >
-      <Link to={copy.path} className="flex flex-1 flex-col rounded-t-3xl p-4 sm:p-5 md:p-6" aria-label={`Open ${copy.board}`}>
-        <span className="flex items-center justify-between text-[11px] font-semibold tracking-[0.14em] uppercase">
+      <Link to={copy.path} className="flex flex-1 flex-col rounded-t-[18px] p-4 sm:p-5 md:p-6" aria-label={`Open ${copy.board}`}>
+        <span className="flex items-center justify-between font-mono text-[11px] tracking-[0.1em] uppercase">
           <span className="flex items-center gap-2 text-muted-foreground">
             <span aria-hidden="true" className={cn("size-[7px] rounded-full", count ? "bg-board" : "bg-line")} />
             {count === null ? "Loading" : `${count} open`}
@@ -227,7 +230,7 @@ function LaneCard({ type, count, n }: { type: ListingType; count: number | null;
       <div className="px-4 pb-4 sm:px-5 sm:pb-5 md:px-6 md:pb-6">
         <Link
           to={copy.newPath}
-          className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-board px-4 text-sm font-semibold text-board-foreground transition-[background-color,transform] duration-150 hover:bg-board/90 active:scale-[0.97] sm:w-auto"
+          className="press sticker [--sticker:var(--ink)] [--pop:3px] inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[12px] bg-board px-4 font-display text-[15px] tracking-[0.04em] text-board-foreground uppercase sm:w-auto"
         >
           <Plus aria-hidden="true" className="size-4" /> {copy.postCta}
         </Link>

@@ -27,7 +27,7 @@ function SignedIn({ name, phone }: { name: string; phone: string | null }) {
   const [failed, setFailed] = useState(false);
 
   return (
-    <section aria-labelledby="account-heading" className="rounded-3xl border border-primary/50 bg-card p-5 md:p-6">
+    <section aria-labelledby="account-heading" className="paper rounded-[20px] [--sticker:var(--primary)] p-5 md:p-6">
       <p className="eyebrow text-primary">Signed in with Telegram</p>
       <h2 id="account-heading" className="mt-2 font-display text-[34px] leading-none font-extrabold uppercase">
         {name || "Your account"}
@@ -115,7 +115,7 @@ function SignedOut() {
   }, [step, links]);
 
   return (
-    <section aria-labelledby="continue-heading" className="rounded-3xl border border-[#242a1f] bg-card p-5 md:p-6">
+    <section aria-labelledby="continue-heading" className="paper rounded-[20px] p-5 md:p-6">
       <p className="eyebrow text-primary">Optional</p>
       <h2 id="continue-heading" className="mt-2 font-display text-[34px] leading-none font-extrabold uppercase">
         Continue with Telegram
