@@ -75,7 +75,7 @@ export function PostRow({ post, now, soonest = false }: { post: PublicPost; now:
           </Link>
           {opponent && <span className="font-display text-lg font-bold text-subtle uppercase">vs ?</span>}
           {soon && <span className={cn(pill, "border-board text-board")}>{formatCountdown(start, now).replace(/^in/, "In")}</span>}
-          {filled && <span className={cn(pill, "border-[#3a4233] text-muted-foreground")}>{copy.filledBadge}</span>}
+          {filled && <span className={cn(pill, "border-line-strong text-muted-foreground")}>{copy.filledBadge}</span>}
         </div>
         <p className="mt-1 line-clamp-2 text-sm text-subtle md:truncate md:text-[15px]">
           {detail}

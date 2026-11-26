@@ -42,11 +42,6 @@ it("is not framed as night-only or Dhaka-only", () => {
   expect(container).not.toHaveTextContent(/dhaka/i);
 });
 
-it("draws the pitch background as decoration only", () => {
-  const { container } = render(<App />);
-  expect(container.querySelector('[data-testid="pitch-bg"]')).toHaveAttribute("aria-hidden", "true");
-});
-
 it("routes /p/:id to the post page", async () => {
   window.history.pushState(null, "", "/p/missing1");
   render(<App />);

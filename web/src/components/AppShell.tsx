@@ -18,7 +18,6 @@ import { type Section, useSection } from "@/lib/nav";
 import { Link, usePath } from "@/lib/router";
 import { lockScroll, scrollToTarget, startSmoothScroll } from "@/lib/smoothScroll";
 import { cn } from "@/lib/utils";
-import { PitchBackground } from "./PitchBackground";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -87,8 +86,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <PitchBackground />
-        <div aria-hidden="true" className="grain" />
         <ScrollProgress />
 
         <motion.header

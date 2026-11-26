@@ -275,8 +275,8 @@ function HowItWorks() {
 function Step({ step, i, progress }: { step: (typeof steps)[number]; i: number; progress: MotionValue<number> }) {
   const start = i / 3;
   // Each numeral lights up lime as the line reaches it.
-  const outline = useTransform(progress, [start, start + 0.12], ["#4a5342", "#a8e23a"]);
-  const dot = useTransform(progress, [start, start + 0.05], ["#2b3226", "#a8e23a"]);
+  const outline = useTransform(progress, [start, start + 0.12], ["#2f5745", "#a8e23a"]);
+  const dot = useTransform(progress, [start, start + 0.05], ["#183a2b", "#a8e23a"]);
 
   return (
     <li className={cn("relative flex gap-6 md:block md:pt-12", i === 0 ? "md:pr-12" : i === 1 ? "md:px-12" : "md:pl-12")}>

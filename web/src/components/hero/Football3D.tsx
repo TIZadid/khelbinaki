@@ -32,7 +32,7 @@ import {
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
 
 // The site's palette: near-black green bodies, lime details, off-white highlights.
-const INK = new Color("#172010");
+const INK = new Color("#0a2418");
 const LIME = new Color("#a8e23a");
 // GK Lagbe's dark amber, for the keeper's glove strap and the cone.
 const AMBER = new Color("#d4861f");
