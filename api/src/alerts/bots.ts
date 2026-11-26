@@ -82,7 +82,7 @@ export async function replyTo(db: D1Database, bot: Bot, chat: string, text: stri
   }
   return (
     `I send ${bot.name} alerts: a message whenever ${bot.what}.\n\n` +
-    "/status — which places I'm watching\n/places — how to change them\n/stop — no more alerts\n/login — a code to sign in on the site\n\n" +
+    "/status — which places I'm watching\n/places — how to change them\n/stop — no more alerts\n/login — a code to sign in on the site\n/number — share your number so people you accept can reach you\n\n" +
     `To start, tap Connect Telegram on ${page}`
   );
 }
@@ -105,7 +105,7 @@ export async function sendTelegram(
 
 export type TelegramMessage = {
   chat?: { id?: number };
-  from?: { id?: number; first_name?: string; last_name?: string };
+  from?: { id?: number; first_name?: string; last_name?: string; username?: string };
   text?: string;
   contact?: { phone_number?: string; user_id?: number };
 };
@@ -146,6 +146,16 @@ export async function authReply(
     };
   }
 
+  // The site's "Share my number" link (t.me/<bot>?start=number) and /number both bring up the button.
+  if (/^\/start\s+number\b/.test(text) || /^\/number\b/.test(text)) {
+    await ensureAccount(db, tgId, telegramName);
+    return {
+      text:
+        "Tap Share my number below. Hosts and players you accept get it, so they can message you on Telegram. Nobody else sees it.",
+      markup: SHARE_NUMBER,
+    };
+  }
+
   if (/^\/login\b/.test(text)) {
     await ensureAccount(db, tgId, telegramName);
     const code = await createOtp(db, tgId);
@@ -158,7 +168,9 @@ export async function authReply(
     await ensureAccount(db, tgId, telegramName);
     const outcome = await saveVerifiedPhone(db, tgId, message.contact);
     const done = { remove_keyboard: true };
-    if (outcome === "saved") return { text: "Saved ✅ Your number is now verified on Khelbi Naki.", markup: done };
+    if (outcome === "saved") {
+      return { text: "Saved ✅ Your number is verified. You can post and tap I'm in now — go back to the site.", markup: done };
+    }
     if (outcome === "not_bd") return { text: "Only Bangladeshi mobile numbers work on Khelbi Naki.", markup: done };
     return { text: "Please share your own number, with the button below.", markup: SHARE_NUMBER };
   }

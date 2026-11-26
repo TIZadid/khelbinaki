@@ -73,7 +73,7 @@ export function NextUpTicket({ post, now }: { post: PublicPost; now: Date }) {
           )}
         </div>
         <Link to={postPath(post.id)} className={cn(btn.primary, "h-13 w-full text-base")}>
-          {post.contact_mode === "direct" ? copy.directAction : copy.requestAction}
+          {copy.joinAction}
           <ArrowUpRight aria-hidden="true" className="size-[18px]" />
         </Link>
       </div>

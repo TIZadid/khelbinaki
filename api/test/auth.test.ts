@@ -27,7 +27,7 @@ beforeEach(async () => {
     }
     return realFetch(input, init);
   });
-  for (const table of ["sessions", "login_codes", "accounts", "alerts", "telegram_links", "interests", "posts"]) {
+  for (const table of ["requests", "sessions", "login_codes", "accounts", "alerts", "telegram_links", "interests", "posts"]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
 });
@@ -72,7 +72,7 @@ describe("Continue with Telegram", () => {
     expect(replies.at(-1)?.markup).toMatchObject({ keyboard: [[{ request_contact: true }]] });
 
     const signedIn = (await (await call("GET", `/auth/poll/${code}`)).json()) as { session: string; account: unknown };
-    expect(signedIn.account).toEqual({ name: "Mehedi Hasan", phone: null, note: "", regions: [] });
+    expect(signedIn.account).toEqual({ name: "Mehedi Hasan", phone: null, username: null, reachable: false, note: "", regions: [] });
     expect(signedIn.session).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect((await call("GET", `/auth/poll/${code}`)).status).toBe(404);
 
@@ -106,10 +106,13 @@ describe("Continue with Telegram", () => {
     expect(me.account.phone).toBe("8801912345678");
   });
 
-  it("saves the profile, lists owned posts with their manage tokens, and deletes everything", async () => {
+  it("saves the profile, lists owned posts, and deletes everything", async () => {
     const session = await signIn();
     const saved = await call("PUT", "/me", { name: " Mehedi ", note: "5 years in goal", regions: ["dhaka", "atlantis"] }, session);
-    expect(await saved.json()).toEqual({ account: { name: "Mehedi", phone: null, note: "5 years in goal", regions: ["dhaka"] } });
+    expect(await saved.json()).toEqual({
+      account: { name: "Mehedi", phone: null, username: null, reachable: false, note: "5 years in goal", regions: ["dhaka"] },
+    });
+    await bot("", { contact: { phone_number: "+8801912345678", user_id: USER.id } }); // reachable, so they can post
     expect((await call("PUT", "/me", { name: "" }, session)).status).toBe(400);
 
     const posted = await call(
@@ -117,17 +120,15 @@ describe("Continue with Telegram", () => {
       "/posts",
       {
         host_name: "Mehedi",
-        phone: "01712345678",
         area: "Mirpur",
         district: "dhaka",
         start_datetime: "2026-10-01T14:00:00.000Z",
-        turnstile_token: "t",
       },
       session,
     );
-    const { post, edit_token } = (await posted.json()) as { post: { id: string }; edit_token: string };
+    const { post } = (await posted.json()) as { post: { id: string } };
     const me = (await (await call("GET", "/me", undefined, session)).json()) as { posts: unknown };
-    expect(me.posts).toEqual([{ id: post.id, token: edit_token }]);
+    expect(me.posts).toEqual([expect.objectContaining({ id: post.id, area: "Mirpur", pending: 0 })]);
 
     await env.DB.prepare("INSERT INTO alerts (id, channel, address, regions) VALUES ('a', 'telegram', ?, '')").bind(String(USER.id)).run();
     expect(await (await call("DELETE", "/me", undefined, session)).json()).toEqual({ ok: true });

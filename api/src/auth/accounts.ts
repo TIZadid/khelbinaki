@@ -1,4 +1,5 @@
-import { normalizeRegions } from "../alerts/repo";
+import { type BotKey, normalizeRegions } from "../alerts/repo";
+import { PUBLIC_COLUMNS, type PublicPost } from "../posts/repo";
 import { randomId, randomToken } from "../lib/random";
 import { normalizeBdPhone } from "../posts/validate";
 
@@ -9,30 +10,73 @@ import { normalizeBdPhone } from "../posts/validate";
 export const LINK_CODE_MINUTES = 15;
 export const OTP_MINUTES = 10;
 
-export type Account = { name: string; phone: string | null; note: string; regions: string[] };
-type AccountRow = { tg_id: string; name: string; phone: string | null; note: string; regions: string };
+/** `reachable`: someone accepted can find them on Telegram (a username or a shared number). */
+export type Account = {
+  name: string;
+  phone: string | null;
+  username: string | null;
+  reachable: boolean;
+  note: string;
+  regions: string[];
+};
+type AccountRow = {
+  tg_id: string;
+  name: string;
+  phone: string | null;
+  username: string | null;
+  bot: BotKey;
+  note: string;
+  regions: string;
+};
 
 const toAccount = (row: AccountRow): Account => ({
   name: row.name,
   phone: row.phone,
+  username: row.username,
+  reachable: Boolean(row.username || row.phone),
   note: row.note,
   regions: row.regions ? row.regions.split(",") : [],
 });
+
+/** What the bot needs to message someone or introduce them to someone else. */
+export type Contact = { tgId: string; name: string; username: string | null; phone: string | null; bot: BotKey };
+
+export async function contactOf(db: D1Database, tgId: string): Promise<Contact | null> {
+  const row = await db.prepare("SELECT * FROM accounts WHERE tg_id = ?").bind(tgId).first<AccountRow>();
+  return row ? { tgId, name: row.name || "A player", username: row.username, phone: row.phone, bot: row.bot } : null;
+}
 
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Makes the account on first sign-in; later sign-ins only mark it as used. */
-export async function ensureAccount(db: D1Database, tgId: string, telegramName: string): Promise<void> {
-  await db
-    .prepare(
-      `INSERT INTO accounts (tg_id, name) VALUES (?, ?)
-       ON CONFLICT (tg_id) DO UPDATE SET last_seen_at = datetime('now')`,
-    )
-    .bind(tgId, telegramName.trim().slice(0, 60))
-    .run();
+/**
+ * Makes the account the first time someone talks to a bot; later only marks it as used.
+ * With `seen` (every bot update carries it) it also keeps their Telegram username and
+ * the bot they last used up to date, so messages reach them through that bot.
+ */
+export async function ensureAccount(
+  db: D1Database,
+  tgId: string,
+  telegramName: string,
+  seen?: { username: string | null; bot: BotKey },
+): Promise<void> {
+  const name = telegramName.trim().slice(0, 60);
+  await (seen
+    ? db
+        .prepare(
+          `INSERT INTO accounts (tg_id, name, username, bot) VALUES (?, ?, ?, ?)
+           ON CONFLICT (tg_id) DO UPDATE SET last_seen_at = datetime('now'), username = excluded.username, bot = excluded.bot`,
+        )
+        .bind(tgId, name, seen.username, seen.bot)
+    : db
+        .prepare(
+          `INSERT INTO accounts (tg_id, name) VALUES (?, ?)
+           ON CONFLICT (tg_id) DO UPDATE SET last_seen_at = datetime('now')`,
+        )
+        .bind(tgId, name)
+  ).run();
 }
 
 export async function getAccount(db: D1Database, tgId: string): Promise<Account | null> {
@@ -175,20 +219,27 @@ export async function saveVerifiedPhone(
   return "saved";
 }
 
-/** Posts this account made, with their manage tokens (only the owner ever sees these). */
-export async function ownedPosts(db: D1Database, tgId: string): Promise<{ id: string; token: string }[]> {
+export type OwnedPost = PublicPost & { pending: number };
+
+/** Posts this account made, newest kick-off first, with how many requests wait for an answer. */
+export async function ownedPosts(db: D1Database, tgId: string): Promise<OwnedPost[]> {
   const { results } = await db
-    .prepare("SELECT id, edit_token AS token FROM posts WHERE owner_tg_id = ? ORDER BY start_datetime DESC LIMIT 50")
+    .prepare(
+      `SELECT ${PUBLIC_COLUMNS},
+         (SELECT COUNT(*) FROM requests r WHERE r.post_id = posts.id AND r.status = 'pending') AS pending
+       FROM posts WHERE owner_tg_id = ? ORDER BY start_datetime DESC LIMIT 50`,
+    )
     .bind(tgId)
-    .all<{ id: string; token: string }>();
+    .all<OwnedPost>();
   return results;
 }
 
-/** Delete my data: the account, its sessions and Telegram alerts; its posts stay but lose their owner. */
+/** Delete my data: the account, its sessions, requests and Telegram alerts; its posts stay but lose their owner. */
 export async function deleteAccount(db: D1Database, tgId: string): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM sessions WHERE tg_id = ?").bind(tgId),
     db.prepare("DELETE FROM login_codes WHERE tg_id = ?").bind(tgId),
+    db.prepare("DELETE FROM requests WHERE tg_id = ?").bind(tgId),
     db.prepare("DELETE FROM alerts WHERE channel IN ('telegram', 'telegram_opp') AND address = ?").bind(tgId),
     db.prepare("DELETE FROM telegram_links WHERE chat_id = ?").bind(tgId),
     db.prepare("UPDATE posts SET owner_tg_id = NULL WHERE owner_tg_id = ?").bind(tgId),

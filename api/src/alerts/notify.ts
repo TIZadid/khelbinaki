@@ -12,8 +12,8 @@ export type NotifyEnv = BotEnv & {
   VAPID_SUBJECT?: string;
 };
 
-/** What someone reads in Telegram when a post near them goes up. */
-export function alertMessage(post: PublicPost, siteUrl: string): string {
+/** One line about a post, as people read it in Telegram ("Keeper needed: … · Wed 25 Nov 7:00 PM · ৳150/head"). */
+export function describePost(post: PublicPost): string {
   const where = [post.turf_name, post.area, districtName(post.district)].filter(Boolean).join(", ");
   const start = new Date(post.start_datetime);
   const day = new Intl.DateTimeFormat("en-GB", {
@@ -25,14 +25,30 @@ export function alertMessage(post: PublicPost, siteUrl: string): string {
   const time = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Dhaka", hour: "numeric", minute: "2-digit" })
     .format(start)
     .replace(/ /g, " ");
-  const link = `${siteUrl}/p/${post.id}`;
   if (post.listing_type === "opponent_needed") {
     const format = post.players_per_side ? ` · ${post.players_per_side}-a-side` : "";
     const cost = post.cost_per_head != null ? ` · ৳${post.cost_per_head}/team` : "";
-    return `Opponent needed: ${post.team_name ?? post.host_name}${format} · ${where} · ${day} ${time}${cost}\n${link}`;
+    return `Opponent needed: ${post.team_name ?? post.host_name}${format} · ${where} · ${day} ${time}${cost}`;
   }
   const cost = post.cost_per_head != null ? ` · ৳${post.cost_per_head}/head` : "";
-  return `Keeper needed: ${where} · ${day} ${time}${cost}\n${link}`;
+  return `Keeper needed: ${where} · ${day} ${time}${cost}`;
+}
+
+/** What someone reads in Telegram when a post near them goes up. */
+export function alertMessage(post: PublicPost, siteUrl: string): string {
+  return `${describePost(post)}\n${siteUrl}/p/${post.id}`;
+}
+
+/** Buttons under an alert: say "I'm in" without leaving Telegram, or open the post. */
+export function alertButtons(post: PublicPost, siteUrl: string) {
+  return {
+    inline_keyboard: [
+      [
+        { text: "🙋 I'm in", callback_data: `in:${post.id}` },
+        { text: "View post", url: `${siteUrl}/p/${post.id}` },
+      ],
+    ],
+  };
 }
 
 /**
@@ -55,7 +71,7 @@ export async function notifyNewPost(
       if (alert.channel === "telegram" || alert.channel === "telegram_opp") {
         const token = (alert.channel === "telegram_opp" ? bots.opp : bots.gk).token;
         if (!token) continue;
-        const response = await sendTelegram(token, alert.address, alertMessage(post, env.SITE_URL), fetcher);
+        const response = await sendTelegram(token, alert.address, alertMessage(post, env.SITE_URL), fetcher, alertButtons(post, env.SITE_URL));
         if (response.ok) sent += 1;
         continue;
       }

@@ -5,6 +5,7 @@ import {
   createLinkCode,
   createSession,
   deleteAccount,
+  ensureAccount,
   endSession,
   getAccount,
   ownedPosts,
@@ -17,6 +18,7 @@ import {
 import { type TelegramMessage, authReply, botForBoard, botsFor, replyTo, sendTelegram } from "./alerts/bots";
 import {
   type BotKey,
+  channelOf,
   deleteAlert,
   normalizeBoards,
   normalizeRegions,
@@ -27,20 +29,12 @@ import {
   updateAlertRegions,
 } from "./alerts/repo";
 import { isAllowedOrigin } from "./lib/origins";
-import { randomId, randomToken } from "./lib/random";
+import { randomId } from "./lib/random";
 import type { VerifyHuman } from "./lib/turnstile";
-import {
-  type ContactInfo,
-  addInterest,
-  getContactInfo,
-  getPost,
-  deletePost,
-  insertPost,
-  listFeed,
-  listInterests,
-  setStatus,
-} from "./posts/repo";
-import { type ContactMode, LISTING_TYPES, type ListingType, validateInterest, validateNewPost } from "./posts/validate";
+import { deletePost, getPost, insertPost, listFeed, ownership, updatePost } from "./posts/repo";
+import { listRequests, myRequestStatus } from "./posts/requests";
+import { LISTING_TYPES, type ListingType, validateNewPost, validateRequestNote } from "./posts/validate";
+import { type CallbackQuery, authorize, changeStatus, decide, handleCallback, requestToJoin, sendPostCard } from "./telegram/flow";
 
 export type Deps = {
   verifyHuman: (env: Env) => VerifyHuman;
@@ -49,16 +43,16 @@ export type Deps = {
 
 type Ctx = Context<{ Bindings: Env }>;
 
-// Keeper actions need an existing, open, not-yet-started post in the matching contact mode.
-function gate(
-  info: ContactInfo | null,
-  mode: ContactMode,
-  now: Date,
-): { error: string; status: 404 | 409 | 410 } | null {
-  if (!info) return { error: "not_found", status: 404 };
-  if (info.contact_mode !== mode) return { error: mode === "direct" ? "requests_only" : "direct_only", status: 409 };
-  if (info.status !== "open" || new Date(info.start_datetime) <= now) return { error: "closed", status: 410 };
-  return null;
+const bearer = (c: Ctx) => c.req.header("Authorization")?.replace(/^Bearer\s+/i, "") || undefined;
+
+/** Runs after the response when deployed; tests have no ExecutionContext, so they wait. */
+async function later(c: Ctx, work: Promise<unknown>) {
+  const safe = work.catch(() => undefined);
+  try {
+    c.executionCtx.waitUntil(safe);
+  } catch {
+    await safe;
+  }
 }
 
 const readRegions = (body: Record<string, unknown>) =>
@@ -107,51 +101,95 @@ export function createApp(deps: Deps) {
     return post ? c.json({ post }) : c.json({ error: "not_found" }, 404);
   });
 
+  // Posting needs a Telegram account the host can be reached on.
   app.post("/posts", async (c) => {
+    const owner = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+    if (!owner) return c.json({ error: "signed_out" }, 401);
     const body = await readObject(c);
     if (!body) return c.json({ error: "invalid_json" }, 400);
-
-    // Validate first: Turnstile tokens are single-use, so a typo shouldn't burn one.
     const result = validateNewPost(body, deps.now());
     if (!result.ok) return c.json({ error: "validation", fields: result.errors }, 400);
-    if (!(await isHuman(c, body))) return c.json({ error: "captcha_failed" }, 403);
+    if (!(await getAccount(c.env.DB, owner))?.reachable) return c.json({ error: "needs_contact" }, 409);
 
-    const editToken = randomToken();
-    const post = await insertPost(c.env.DB, randomId(), editToken, result.value);
-    // Signed in with Telegram? Then the post belongs to the account (My posts on any device).
-    const owner = await sessionAccount(c.env.DB, c.req.header("Authorization"));
-    if (owner) await c.env.DB.prepare("UPDATE posts SET owner_tg_id = ? WHERE id = ?").bind(owner, post.id).run();
-    // Keepers watching this area hear about new keeper posts after the response goes out.
-    // (Tests call the app without an ExecutionContext, so fall back to awaiting.)
-    const fanOut = notifyNewPost(c.env, post).catch(() => undefined);
-    try {
-      c.executionCtx.waitUntil(fanOut);
-    } catch {
-      await fanOut;
-    }
-    return c.json({ post, edit_token: editToken }, 201);
+    const post = await insertPost(c.env.DB, randomId(), owner, result.value);
+    // The host's card and the alerts go out after the response.
+    await later(c, Promise.all([sendPostCard(c.env, post, owner), notifyNewPost(c.env, post)]));
+    return c.json({ post }, 201);
   });
 
-  app.patch("/posts/:id", async (c) => {
-    const { edit_token, status } = (await readObject(c)) ?? {};
-    if (typeof edit_token !== "string" || (status !== "open" && status !== "filled")) {
-      return c.json({ error: "validation" }, 400);
-    }
+  // The host changes the details (same rules as posting).
+  app.put("/posts/:id", async (c) => {
     const id = c.req.param("id");
-    const outcome = await setStatus(c.env.DB, id, edit_token, status);
-    if (outcome === "not_found") return c.json({ error: "not_found" }, 404);
-    if (outcome === "forbidden") return c.json({ error: "forbidden" }, 403);
+    const denied = await authorize(c.env, id, await sessionAccount(c.env.DB, c.req.header("Authorization")));
+    if (denied) return c.json({ error: denied.error }, denied.status);
+    const before = await getPost(c.env.DB, id);
+    const result = validateNewPost({ ...((await readObject(c)) ?? {}), listing_type: before?.listing_type }, deps.now());
+    if (!result.ok) return c.json({ error: "validation", fields: result.errors }, 400);
+    const post = await updatePost(c.env.DB, id, result.value);
+    return post ? c.json({ post }) : c.json({ error: "closed" }, 410);
+  });
+
+  // Mark filled / reopen. Filled tells everyone still waiting.
+  app.patch("/posts/:id", async (c) => {
+    const id = c.req.param("id");
+    const { edit_token, status } = (await readObject(c)) ?? {};
+    if (status !== "open" && status !== "filled") return c.json({ error: "validation" }, 400);
+    const tgId = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+    const denied = await authorize(c.env, id, tgId, typeof edit_token === "string" ? edit_token : undefined);
+    if (denied) return c.json({ error: denied.error }, denied.status);
+    await changeStatus(c.env, id, status);
     return c.json({ post: await getPost(c.env.DB, id) });
   });
 
   // Host only: gone for good, with any requests.
   app.delete("/posts/:id", async (c) => {
-    const token = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-    const outcome = await deletePost(c.env.DB, c.req.param("id"), token);
-    if (outcome === "not_found") return c.json({ error: "not_found" }, 404);
-    if (outcome === "forbidden") return c.json({ error: "forbidden" }, 403);
+    const id = c.req.param("id");
+    const tgId = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+    const denied = await authorize(c.env, id, tgId, tgId ? undefined : bearer(c));
+    if (denied) return c.json({ error: denied.error }, denied.status);
+    await deletePost(c.env.DB, id);
     return c.json({ ok: true });
   });
+
+  // Who's looking at this post: its host, a player who already offered, or neither.
+  app.get("/posts/:id/me", async (c) => {
+    const id = c.req.param("id");
+    const row = await ownership(c.env.DB, id);
+    if (!row) return c.json({ error: "not_found" }, 404);
+    const tgId = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+    if (!tgId) return c.json({ host: false, request: null });
+    return c.json({ host: row.owner_tg_id === tgId, request: await myRequestStatus(c.env.DB, id, tgId) });
+  });
+
+  // "I'm in": the host gets a Telegram message with Accept / No thanks.
+  app.post("/posts/:id/requests", async (c) => {
+    const tgId = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+    if (!tgId) return c.json({ error: "signed_out" }, 401);
+    const note = validateRequestNote((await readObject(c)) ?? {});
+    if (!note.ok) return c.json({ error: "validation", fields: note.errors }, 400);
+    const result = await requestToJoin(c.env, c.req.param("id"), tgId, note.value, deps.now());
+    if ("error" in result) return c.json({ error: result.error }, result.status);
+    return c.json({ ok: true }, result.created ? 201 : 200);
+  });
+
+  // Host only.
+  app.get("/posts/:id/requests", async (c) => {
+    const id = c.req.param("id");
+    const denied = await authorize(c.env, id, await sessionAccount(c.env.DB, c.req.header("Authorization")));
+    if (denied) return c.json({ error: denied.error }, denied.status);
+    return c.json({ requests: await listRequests(c.env.DB, id) });
+  });
+
+  // Accept: both get each other's Telegram. No thanks: the player gets a polite no.
+  for (const [path, decision] of [["accept", "accepted"], ["decline", "declined"]] as const) {
+    app.post(`/requests/:id/${path}`, async (c) => {
+      const tgId = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+      if (!tgId) return c.json({ error: "signed_out" }, 401);
+      const result = await decide(c.env, c.req.param("id"), tgId, decision);
+      if ("error" in result) return c.json({ error: result.error }, result.status);
+      return c.json({ ok: true, changed: result.changed });
+    });
+  }
 
   // How many keepers hear about new GK Lagbe games (every channel counts once).
   app.get("/stats", async (c) => {
@@ -160,41 +198,6 @@ export function createApp(deps: Deps) {
     ).first<{ n: number }>();
     c.header("Cache-Control", "public, max-age=300");
     return c.json({ keepers: row?.n ?? 0 });
-  });
-
-  // Direct mode: a spam-checked tap reveals the host's number.
-  app.post("/posts/:id/contact", async (c) => {
-    const info = await getContactInfo(c.env.DB, c.req.param("id"));
-    const blocked = gate(info, "direct", deps.now());
-    if (blocked) return c.json({ error: blocked.error }, blocked.status);
-    if (!(await isHuman(c, (await readObject(c)) ?? {}))) return c.json({ error: "captcha_failed" }, 403);
-    return c.json({ phone: (info as ContactInfo).phone });
-  });
-
-  // Requests mode: a keeper leaves their details for the host.
-  app.post("/posts/:id/interests", async (c) => {
-    const id = c.req.param("id");
-    const blocked = gate(await getContactInfo(c.env.DB, id), "requests", deps.now());
-    if (blocked) return c.json({ error: blocked.error }, blocked.status);
-
-    const body = await readObject(c);
-    if (!body) return c.json({ error: "invalid_json" }, 400);
-    const result = validateInterest(body);
-    if (!result.ok) return c.json({ error: "validation", fields: result.errors }, 400);
-    if (!(await isHuman(c, body))) return c.json({ error: "captcha_failed" }, 403);
-
-    const outcome = await addInterest(c.env.DB, randomId(12), id, result.value);
-    if (outcome === "full") return c.json({ error: "full" }, 429);
-    return c.json({ ok: true }, outcome === "created" ? 201 : 200);
-  });
-
-  // Host only: the edit token proves ownership.
-  app.get("/posts/:id/interests", async (c) => {
-    const token = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-    const result = await listInterests(c.env.DB, c.req.param("id"), token);
-    if (result === "not_found") return c.json({ error: "not_found" }, 404);
-    if (result === "forbidden") return c.json({ error: "forbidden" }, 403);
-    return c.json({ interests: result });
   });
 
   // Someone asks to hear about new posts on one or both boards, near them.
@@ -286,7 +289,7 @@ export function createApp(deps: Deps) {
       const response = await fetch(`https://api.telegram.org/bot${bot.token}/setWebhook`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: origin + path, allowed_updates: ["message"] }),
+        body: JSON.stringify({ url: origin + path, allowed_updates: ["message", "callback_query"] }),
       });
       const body = (await response.json().catch(() => ({}))) as { ok?: boolean; description?: string };
       results[bot.key] = { ok: body.ok === true, description: body.description ?? null };
@@ -301,6 +304,17 @@ export function createApp(deps: Deps) {
     const bot = botsFor(c.env)[key];
     const update = (await readObject(c)) ?? {};
     const message = update.message as TelegramMessage | undefined;
+    const query = update.callback_query as (CallbackQuery & { from?: TelegramMessage["from"] }) | undefined;
+    // Everyone who talks to a bot gets an account, kept current (name, username, which bot).
+    const from = message?.from ?? query?.from;
+    if (typeof from?.id === "number") {
+      const name = [from.first_name, from.last_name].filter(Boolean).join(" ");
+      await ensureAccount(c.env.DB, String(from.id), name, { username: from.username ?? null, bot: key });
+    }
+    if (query) {
+      await handleCallback(c.env, key, query, deps.now());
+      return c.json({ ok: true });
+    }
     const chatId = message?.chat?.id;
     if (!message || typeof chatId !== "number") return c.json({ ok: true });
 
@@ -365,6 +379,47 @@ export function createApp(deps: Deps) {
     if (!result.ok) return c.json({ error: "validation", fields: result.errors }, 400);
     await updateProfile(c.env.DB, tgId, result.value);
     return c.json({ account: await getAccount(c.env.DB, tgId) });
+  });
+
+  // Alerts for a signed-in person: delivered by the bot they use, to their own chat.
+  const myAlert = async (db: D1Database, tgId: string) =>
+    db
+      .prepare("SELECT channel, regions, boards FROM alerts WHERE channel IN ('telegram', 'telegram_opp') AND address = ? LIMIT 1")
+      .bind(tgId)
+      .first<{ channel: string; regions: string; boards: string }>();
+
+  app.get("/me/alerts", async (c) => {
+    const tgId = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+    if (!tgId) return c.json({ error: "signed_out" }, 401);
+    const row = await myAlert(c.env.DB, tgId);
+    return c.json(
+      row
+        ? { on: true, regions: row.regions ? row.regions.split(",") : [], boards: row.boards.split(",") }
+        : { on: false, regions: [], boards: [] },
+    );
+  });
+
+  app.put("/me/alerts", async (c) => {
+    const tgId = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+    if (!tgId) return c.json({ error: "signed_out" }, 401);
+    const body = (await readObject(c)) ?? {};
+    const boards = normalizeBoards(body.boards);
+    if (!boards) return c.json({ error: "validation", fields: { boards: "Pick at least one board" } }, 400);
+    const regions = readRegions(body);
+    const bot = (await c.env.DB.prepare("SELECT bot FROM accounts WHERE tg_id = ?").bind(tgId).first<{ bot: BotKey }>())?.bot ?? "gk";
+    // One alert per person: drop any copy on the other bot, then save on theirs.
+    await c.env.DB.prepare("DELETE FROM alerts WHERE channel IN ('telegram', 'telegram_opp') AND channel != ? AND address = ?")
+      .bind(channelOf(bot), tgId)
+      .run();
+    await saveAlert(c.env.DB, randomId(12), channelOf(bot), tgId, regions, boards);
+    return c.json({ on: true, regions: regions ? regions.split(",") : [], boards: boards.split(",") });
+  });
+
+  app.delete("/me/alerts", async (c) => {
+    const tgId = await sessionAccount(c.env.DB, c.req.header("Authorization"));
+    if (!tgId) return c.json({ error: "signed_out" }, 401);
+    await c.env.DB.prepare("DELETE FROM alerts WHERE channel IN ('telegram', 'telegram_opp') AND address = ?").bind(tgId).run();
+    return c.json({ on: false, regions: [], boards: [] });
   });
 
   // Delete my data.

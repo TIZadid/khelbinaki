@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pollSignIn, readSession } from "./account";
 import { loadKeeperProfile, saveKeeperProfile } from "./keeper";
-import { loadMyPosts } from "./myPosts";
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("signing in with Telegram", () => {
-  it("waits, then adopts the account: fills its gaps from this phone and brings its posts here", async () => {
+  it("waits, then adopts the account and fills its gaps from this phone", async () => {
     saveKeeperProfile({ name: "Mehedi", phone: "", regions: ["sylhet"], note: "5 years in goal" });
     const calls: { url: string; init?: RequestInit }[] = [];
     let pressed = false;
@@ -43,7 +42,6 @@ describe("signing in with Telegram", () => {
     const put = calls.find((c) => c.init?.method === "PUT");
     expect((put?.init?.headers as Record<string, string> | undefined)?.Authorization).toBe(`Bearer ${"s".repeat(43)}`);
     expect(loadKeeperProfile()).toEqual({ name: "Mehedi Hasan", phone: "8801912345678", regions: ["sylhet"], note: "5 years in goal" });
-    expect(loadMyPosts()).toEqual([{ id: "p1", token: "t1" }]);
   });
 
   it("says when the link expired", async () => {

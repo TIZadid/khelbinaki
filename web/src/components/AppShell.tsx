@@ -1,4 +1,4 @@
-import { ArrowUp, ArrowUpRight, Bell, Hand, HelpCircle, House, Menu, Swords, UserRound, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Bell, Hand, HelpCircle, House, Menu, Plus, Swords, UserRound, X } from "lucide-react";
 import {
   AnimatePresence,
   MotionConfig,
@@ -13,9 +13,10 @@ import { Brand } from "@/components/Brand";
 import { Magnetic } from "@/components/motion/Magnetic";
 import { ScrollProgress } from "@/components/motion/ScrollProgress";
 import { Toaster } from "@/components/nav/Toaster";
+import { Sheet } from "@/components/Sheet";
 import { LISTINGS } from "@/lib/listing";
 import { type Section, useSection } from "@/lib/nav";
-import { Link, usePath } from "@/lib/router";
+import { Link, navigate, usePath } from "@/lib/router";
 import { lockScroll, scrollToTarget, startSmoothScroll } from "@/lib/smoothScroll";
 import { cn } from "@/lib/utils";
 
@@ -23,8 +24,8 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 const boards = [LISTINGS.gk_needed, LISTINGS.opponent_needed];
 
-// The main places, in the order people reach for them. Each has a colour scope so
-// "you are here" shows in that section's colour.
+// The main places (desktop header), in the order people reach for them. Each has a
+// colour scope so "you are here" shows in that section's colour.
 const PLACES: { section: Section; to: string; label: string; short: string; icon: typeof House; tone: string }[] = [
   { section: "home", to: "/", label: "Home", short: "Home", icon: House, tone: "board-site" },
   { section: "gk", to: LISTINGS.gk_needed.path, label: LISTINGS.gk_needed.board, short: LISTINGS.gk_needed.short, icon: Hand, tone: LISTINGS.gk_needed.tone },
@@ -220,52 +221,105 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+// Phones: Home and the two boards on the left and right, Me at the end, and the one
+// thing everybody comes to do — post — as the big button in the middle.
+const TABS = [PLACES[0], PLACES[1], null, PLACES[2], PLACES[4]] as const;
+
 /**
- * Phones: the five main places, always at the bottom within thumb reach, each an
- * icon *and* a word. The current one is lit in its colour; the light slides over.
+ * Phones: the main places, always at the bottom within thumb reach, each an icon
+ * *and* a word. The current one is lit in its colour; the light slides over.
  */
 function TabBar({ section }: { section: Section | null }) {
+  const [choosing, setChoosing] = useState(false);
+  // Alerts and Help live under Me on phones.
+  const lit = section === "alerts" || section === "help" ? "me" : section;
   return (
-    <nav
-      aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
-    >
-      <ul className="mx-auto grid h-17 max-w-lg grid-cols-5">
-        {PLACES.map((place) => {
-          const active = section === place.section;
-          const Icon = place.icon;
-          return (
-            <li key={place.to} className={place.tone}>
-              <Link
-                to={place.to}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "relative flex h-full flex-col items-center justify-center gap-1 font-display text-[12px] tracking-[0.06em] uppercase transition-colors duration-150",
-                  active ? "text-board" : "text-muted-foreground active:text-foreground",
-                )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="tab-here"
-                    className="absolute top-0 h-[3px] w-10 rounded-b-full bg-board"
-                    transition={{ type: "spring", stiffness: 480, damping: 36 }}
-                  />
-                )}
-                <motion.span
-                  className={cn("relative flex h-8 w-14 items-center justify-center rounded-[10px]", active && "bg-board text-board-foreground shadow-[2px_2px_0_var(--paper)]")}
-                  animate={active ? { scale: 1 } : { scale: 0.94 }}
-                  whileTap={{ scale: 0.86 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 28 }}
+    <>
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-ink bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      >
+        <ul className="mx-auto grid h-17 max-w-lg grid-cols-5">
+          {TABS.map((place) => {
+            if (!place) {
+              const active = lit === "post";
+              return (
+                <li key="post" className="board-site flex items-start justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setChoosing(true)}
+                    aria-current={active ? "page" : undefined}
+                    aria-haspopup="dialog"
+                    className="press sticker [--sticker:var(--btn-shadow)] -mt-5 flex size-16 flex-col items-center justify-center gap-0.5 rounded-[18px] bg-primary text-primary-foreground"
+                  >
+                    <Plus aria-hidden="true" className="size-6" strokeWidth={2.8} />
+                    <span className="font-display text-[12px] tracking-[0.06em] uppercase">Post</span>
+                  </button>
+                </li>
+              );
+            }
+            const active = lit === place.section;
+            const Icon = place.icon;
+            return (
+              <li key={place.to} className={place.tone}>
+                <Link
+                  to={place.to}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex h-full flex-col items-center justify-center gap-1 font-display text-[12px] tracking-[0.06em] uppercase transition-colors duration-150",
+                    active ? "text-board" : "text-muted-foreground active:text-foreground",
+                  )}
                 >
-                  <Icon aria-hidden="true" className="size-[22px]" strokeWidth={active ? 2.4 : 1.9} />
-                </motion.span>
-                {place.short}
-              </Link>
-            </li>
-          );
-        })}
+                  <motion.span
+                    className={cn("relative flex h-8 w-14 items-center justify-center rounded-[10px]", active && "bg-board text-board-foreground shadow-[2px_2px_0_var(--paper)]")}
+                    animate={active ? { scale: 1 } : { scale: 0.94 }}
+                    whileTap={{ scale: 0.86 }}
+                    transition={{ type: "spring", stiffness: 500, damping: 28 }}
+                  >
+                    <Icon aria-hidden="true" className="size-[22px]" strokeWidth={active ? 2.4 : 1.9} />
+                  </motion.span>
+                  {place.short}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <AnimatePresence>{choosing && <PostChooser onClose={() => setChoosing(false)} />}</AnimatePresence>
+    </>
+  );
+}
+
+/** "What do you need?" — the two boards stay separate, so the Post button asks first. */
+export function PostChooser({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet label="What do you need?" onClose={onClose}>
+      <ul className="flex flex-col gap-3">
+        {boards.map((b) => (
+          <li key={b.newPath} className={b.tone}>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate(b.newPath);
+              }}
+              className="press sticker [--sticker:var(--btn-shadow)] flex w-full items-center gap-4 rounded-[16px] bg-board p-4 text-left text-board-foreground"
+            >
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-ink/15">
+                {b.tone === "board-gk" ? <Hand aria-hidden="true" className="size-6" /> : <Swords aria-hidden="true" className="size-6" />}
+              </span>
+              <span>
+                <span className="block font-display text-2xl leading-none uppercase">{b.postCta}</span>
+                <span className="mt-1 block text-sm opacity-80">
+                  {b.tone === "board-gk" ? "Your game is short a goalkeeper" : "Your team wants a team to play"}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
       </ul>
-    </nav>
+      <p className="mt-4 text-[13px] leading-relaxed text-subtle">Free. You'll get each offer as a Telegram message.</p>
+    </Sheet>
   );
 }
 
@@ -379,7 +433,7 @@ function Footer() {
         <div>
           <Brand className="font-logo text-[26px] uppercase" />
           <p className="mt-3 max-w-72 text-[15px] leading-relaxed text-muted-foreground">
-            The free board for underground futsal across Bangladesh. No sign-up, no fees, no ads.
+            The free board for underground futsal across Bangladesh. No fees, no ads.
           </p>
         </div>
         {columns.map((column) => (
@@ -426,7 +480,7 @@ function Footer() {
 
       <div className="page-x flex flex-col gap-1 border-t py-6 text-[13px] text-muted-foreground sm:flex-row sm:justify-between">
         <span>Free forever. Made for futsal across Bangladesh.</span>
-        <span>Contact happens on WhatsApp. Numbers are never listed on the board.</span>
+        <span>Players and hosts meet on Telegram. Numbers are never listed on the board.</span>
       </div>
     </footer>
   );

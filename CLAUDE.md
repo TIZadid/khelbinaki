@@ -7,8 +7,12 @@ folder the context it needs. Keep it updated as decisions change.
 
 A free-to-use marketplace for underground futsal in Bangladesh. Teams/hosts post
 that they need a goalkeeper for a match (cost per head, turf/area, date/time).
-Goalkeepers browse a public feed and contact the host directly. No accounts, no
-payments, no in-app chat — contact happens over WhatsApp/phone.
+Anyone browses the public boards. **Everything else happens through Telegram**
+(owner decision 2026-11-26, spec `docs/superpowers/specs/2026-11-26-telegram-only-design.md`):
+posting and "I'm in" need a Telegram sign-in; the host gets each "I'm in" as a bot
+message with Accept / No thanks; on Accept the bot gives each side the other's
+Telegram (t.me link, or a contact card from a shared number) and they talk there.
+No WhatsApp contact, no payments, no in-app chat.
 
 Two boards share the posts table (owner decision 2026-09-23): **GK Lagbe**
 (`listing_type = 'gk_needed'`, a game needs a keeper) and **Opponent Lagbe**
@@ -22,10 +26,11 @@ never hard-code either board's copy in a page, and never call a board "open game
   service, a paid API, or anything with a per-request/per-message cost (e.g. SMS
   OTP) without flagging it first — this project intentionally makes no money and
   the owner does not want to spend money on it either.
-- **No login/accounts for MVP.** Posts are identified by a private edit token
-  (a random string in the URL), not a user account.
-- **No in-app messaging.** Contact is always via a `wa.me` deep link (WhatsApp)
-  or `tel:` link. Do not build chat/inbox features.
+- **Browsing never needs an account.** Posting and "I'm in" need "Continue with
+  Telegram". Posts belong to `posts.owner_tg_id`; old edit tokens still work on
+  PATCH/DELETE for posts made before 2026-11-26.
+- **No in-app messaging.** The bot only introduces host and player after Accept;
+  it never relays their conversation. Do not build chat/inbox features.
 
 ## Stack
 
@@ -82,17 +87,17 @@ note, created_at; UNIQUE (post_id, phone). Only the post's host (edit token) can
    once its slot ends (kick-off + length, or +2h), and deletes it — with its
    interests (names + numbers) — 48h after that. It also clears Telegram link codes
    that were never used or whose alerts are off. Retention numbers live in `RETENTION`.
-4. **Contact** (owner decision 2026-09-22): the host's phone is never in a public
-   response. Each post has a `contact_mode` chosen by the host:
-   **direct** — a keeper taps "Contact host", passes Turnstile, and gets the number
-   for `wa.me` / `tel:` links; **requests** — keepers leave name + phone + short note
-   (`interests`), which only the host sees via their edit token, then the host
-   WhatsApps them. Never build chat, inboxes, or paid relays/SMS.
+4. **Contact** (owner decision 2026-11-26, replaces direct/requests modes): a player
+   taps "I'm in" (site, or the button on a Telegram alert) → `requests` row → the bot
+   messages the host with Accept / No thanks → Accept introduces both sides
+   (`api/src/telegram/flow.ts`). Hosts and players must be *reachable* (Telegram
+   username or a number shared via the bot's Share my number) before posting / "I'm
+   in". Mark filled tells everyone still waiting. Never build chat, inboxes, or paid
+   relays/SMS. `contact_mode`, `phone` and `interests` are legacy columns/tables.
 
-5. **Keeper profile** lives only in the keeper's browser (localStorage key
-   `khelbinaki.keeper.v1`): name, WhatsApp, areas, note. It pre-fills "I'm interested"
-   and makes the feed open on the keeper's areas. Never send it anywhere except with
-   an interest request.
+5. **Your places** live on the account (`accounts.regions`, mirrored to localStorage
+   `khelbinaki.keeper.v2` for "My places" chips on the boards). They are edited on
+   the Alerts page.
 
 7. **Places** (owner decision 2026-09-23): hosts pick a **district** from the fixed
    list in `src/lib/bd.ts` (8 divisions, 64 districts — the same file is copied into
@@ -101,16 +106,13 @@ note, created_at; UNIQUE (post_id, phone). Only the post's host (edit token) can
    region slug is prefixed `div-` because every division shares its name with one of
    its districts.
 
-6. **Alerts** (`alerts` table, migrations 0003/0007; page `/alerts`): anyone picks
-   boards (GK Lagbe / Opponent Lagbe), places and channels — browser push (VAPID,
-   bodyless; the service worker shows the newest post) and/or Telegram, where each
-   board has its own bot: @gklagbebot (channel `telegram`) and @opponentlagbebot
-   (channel `telegram_opp`). Choices live in `khelbinaki.alerts.v1`, bot keys in
-   `khelbinaki.telegram.v2`.
-   No login: push is tied to the browser's endpoint; Telegram to its link code, which
-   stays in the browser (`khelbinaki.telegram.v1`) and is the key to check status,
-   change places or turn it off (migration 0006 keeps used codes + their chat_id).
-   Saving the keeper profile moves both to the new places.
+6. **Alerts** (`alerts` table; page `/alerts`, signed in): boards + places saved with
+   `PUT /me/alerts`, delivered to the person's own chat by the bot they use
+   (`accounts.bot`: channel `telegram` = @gklagbebot, `telegram_opp` =
+   @opponentlagbebot). Alert messages carry "I'm in" / "View post" buttons. Both bots
+   run the same code and can do everything; the site signs people in with
+   @gklagbebot. Browser push and link-code Telegram alerts are no longer offered (old
+   rows keep working).
    Regions (districts or `div-` divisions) are a lowercase comma-separated list;
    empty means anywhere in Bangladesh. New posts fan
    out in `waitUntil`; a failed alert must never fail the post. Secrets in the API
@@ -161,14 +163,15 @@ npx wrangler secret put <NAME>
   field instead of geocoding unless asked).
 - Keep the two boards separate: separate sections, separate "Need a keeper" /
   "Need an opponent" buttons and forms (`/new`, `/new/opponent`). No generic
-  "Post a game". Alerts (push/Telegram) are for keeper posts only.
+  "Post a game" — the phone tab bar's centre **Post** button asks "What do you
+  need?" first.
 - Ask before adding any dependency that requires an account/API key on a
   non-Cloudflare, non-free service.
 
 ## Optional accounts (Part 3, 2026-09-25)
 
-"Continue with Telegram" is **optional** — everything must keep working signed out
-(this-phone only). Sign-in: the site gets a link code (`/auth/start`), the person
+"Continue with Telegram" is needed to post and to say "I'm in" (2026-11-26); browsing
+stays open to everyone. Sign-in: the site gets a link code (`/auth/start`), the person
 presses Start in either bot (`/start login_<code>`; Telegram vouches for `from.id`),
 the site polls `/auth/poll/:code` for a session; or `/login` in a bot sends a 6-digit
 code for `/auth/otp`. Sharing contact in a bot stores a **verified** Bangladeshi
@@ -183,13 +186,16 @@ another sign-in method or ask for more personal data without the owner.
 |---|---|---|---|
 | `GET /posts?type=&area=&district=` | – | `200 {posts}` upcoming, non-archived, soonest first, max 100. `type` = `gk_needed` (default, for old clients and the push worker), `opponent_needed` or `all` (the home page) | `400` bad type |
 | `GET /posts/:id` | – | `200 {post}` (past/filled too) | `404` |
-| `POST /posts` | post fields + `listing_type` + `players_per_side` + `team_name` (opponent) + `district` + `contact_mode` + `turnstile_token` | `201 {post, edit_token}` | `400 invalid_json`, `400 validation {fields}`, `403 captcha_failed` |
-| `PATCH /posts/:id` | `{edit_token, status: "open"\|"filled"}` | `200 {post}` | `400`, `403 forbidden`, `404` |
-| `DELETE /posts/:id` | `Authorization: Bearer <edit_token>` | `200 {ok}` — post and its interests gone | `403`, `404` |
+| `POST /posts` | session; post fields + `listing_type` + `players_per_side` + `team_name` (opponent) + `district` | `201 {post}` — bot sends the host a post card, alerts fan out | `401 signed_out`, `409 needs_contact`, `400 invalid_json`, `400 validation {fields}` |
+| `PUT /posts/:id` | session (owner); post fields (board can't change) | `200 {post}` | `400`, `403`, `404`, `410` |
+| `PATCH /posts/:id` | session (owner) or legacy `edit_token`; `{status: "open"\|"filled"}` | `200 {post}` — filled tells waiting players | `400`, `403 forbidden`, `404` |
+| `DELETE /posts/:id` | session (owner) or legacy `Bearer <edit_token>` | `200 {ok}` — post and its requests gone | `403`, `404` |
+| `GET /posts/:id/me` | session (optional) | `200 {host, request: pending\|accepted\|declined\|null}` | `404` |
+| `POST /posts/:id/requests` | session; `{note?}` | `201/200 {ok}` — host gets Accept / No thanks in Telegram | `401`, `404`, `409 needs_contact\|own_post`, `410 closed`, `429 full` (30/post) |
+| `GET /posts/:id/requests` | session (owner) | `200 {requests:[{id,name,note,status,verified,username}]}` | `403`, `404` |
+| `POST /requests/:id/accept\|decline` | session (owner) | `200 {ok, changed}` — accept introduces both on Telegram | `401`, `403`, `404` |
+| `GET/PUT/DELETE /me/alerts` | session; PUT `{boards[], regions[]}` | `{on, boards, regions}` | `400`, `401` |
 | `GET /stats` | – | `200 {keepers}` — alerts following GK Lagbe (cached 5 min; the site shows it from 20 up) | – |
-| `POST /posts/:id/contact` | `{turnstile_token}` | `200 {phone}` (direct mode only) | `404`, `409 requests_only`, `410 closed`, `403 captcha_failed` |
-| `POST /posts/:id/interests` | `{name, phone, note?, turnstile_token}` | `201/200 {ok:true}` (requests mode) | `404`, `409 direct_only`, `410 closed`, `400`, `403`, `429 full` (30/post) |
-| `GET /posts/:id/interests` | `Authorization: Bearer <edit_token>` | `200 {interests}` | `403 forbidden`, `404` |
 | `POST /auth/start` | `{turnstile_token}` | `201 {code, links:{gk, opp}}` | `403` |
 | `GET /auth/poll/:code` | – | `200 {status:"waiting"}` or `200 {session, account}` once | `404` |
 | `POST /auth/otp` | `{code, turnstile_token}` | `200 {session, account}` | `400 bad_code`, `403` |
@@ -202,12 +208,12 @@ another sign-in method or ask for more personal data without the owner.
 | `POST /alerts/telegram/:code/regions` | `{regions[]}` | `200 {ok, regions}` | `404` (not linked) |
 | `POST /alerts/telegram/:code/off` | – | `200 {ok}` | `404` |
 | `POST /alerts/telegram` | `{regions[], board?, turnstile_token}` | `201 {code, link, board}` — link to that board's bot | `403`, `503 telegram_unavailable` |
-| `POST /telegram/:secret` | Telegram update (@gklagbebot) | `200 {ok}` — `/start <code>` links a chat, `/status`, `/places`, `/stop` | `403` |
+| `POST /telegram/:secret` | Telegram update (@gklagbebot) | `200 {ok}` — `/start <code>` links a chat, `/status`, `/places`, `/stop`, `/login`, `/number`; button presses (`in:`, `ok:`, `no:`, `fill:`, `open:`, `del:`, `delok:`, `keep:`) | `403` |
 | `POST /telegram/opp/:secret` | Telegram update (@opponentlagbebot) | same, for Opponent Lagbe | `403` |
 | `POST /telegram/setup/:secret` | – | `200 {gk, opp}` — points each bot with a token at its webhook | `403`, `503 no_bot_token` |
 
 - Phones are stored as `8801XXXXXXXXX` (wa.me format) and are **never** returned in public responses; `start_datetime` must include a timezone and is stored as UTC ISO.
-- `edit_token` is only ever returned once, from `POST /posts`.
+- New posts never return an edit token (ownership is the Telegram account); old posts keep theirs for PATCH/DELETE.
 - CORS allow-list: `ALLOWED_ORIGINS` var in `api/wrangler.jsonc` (`*` = preview-URL wildcard).
 - `TURNSTILE_SECRET`: local `api/.dev.vars` holds Cloudflare's always-pass test key; production has none yet, so
   creation returns `captcha_failed` until Feature 4 creates the real widget (`wrangler secret put TURNSTILE_SECRET`).
@@ -215,17 +221,21 @@ another sign-in method or ask for more personal data without the owner.
 ## Wayfinding (refurbish 2026-09-25)
 
 People must always know where they are and how to get anywhere (NN/g "you are
-here"; GOV.UK plain language). Pages: `/` (home, board previews), `/gk-lagbe`,
-`/opponent-lagbe` (full boards with search + district chips), `/alerts`, `/me` (hub:
-account, keeper profile, my posts, alerts), `/help` (searchable plain-language
-answers), plus post/manage/new/keeper/my-posts/cha. Every inner page has
+here"; GOV.UK plain language). Pages (simplified 2026-11-26): `/` (home, board previews), `/gk-lagbe`,
+`/opponent-lagbe` (full boards with search + district chips), `/me` (account, your
+posts, links to Alerts and Help), `/alerts` (under Me), `/help` (step-by-step guide
+for hosting / playing, then searchable answers), `/p/:id` (player view with "I'm in",
+or host view with requests, Mark filled, Edit, Delete), `/p/:id/edit`, `/new`,
+`/new/opponent`, `/cha`. `/keeper` and `/my-posts` redirect to `/me`; old
+`/p/:id/manage` links open the post. Every inner page has
 `<Breadcrumbs>` and `usePageTitle`. Navigation marks the current section with
 `aria-current="page"` via `useSection` (post/manage pages report their board with
 `usePostSection`): desktop header underline, phone bottom tab bar (Home, GK Lagbe,
-Opponent, Alerts, Me — icon + word, `--tabbar-h` keeps fixed things above it).
+**Post** (centre, asks which board), Opponent, Me — icon + word; Alerts and Help light
+up Me; `--tabbar-h` keeps fixed things above it).
 Confirm actions with `toast()`. **Phone first**: most visitors are on phones —
 check every change at 390px wide; the key action must be on the first screen;
-chips scroll sideways; board pages have a floating post button; nothing fixed may
+chips scroll sideways; the tab bar's Post button is how phones post; nothing fixed may
 cover the tab bar (use `--tabbar-h`). **Never crop effects**: masks and
 `overflow-hidden` only while animating (see `RevealWords`), so glows, shadows and
 focus rings always show; prefer wrapping (`line-clamp-2`) over truncating on phones. Links in running text use `.link-inline`

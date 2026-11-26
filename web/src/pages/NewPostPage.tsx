@@ -1,19 +1,17 @@
 import { motion } from "motion/react";
 import { type FormEvent, type ReactNode, useState } from "react";
+import { NeedsContact, SignIn } from "@/components/account/TelegramAccount";
 import { RegionSelect } from "@/components/RegionSelect";
-import { Turnstile } from "@/components/Turnstile";
 import { RevealWords } from "@/components/motion/RevealWords";
 import { Breadcrumbs } from "@/components/nav/Breadcrumbs";
+import { useAccount } from "@/hooks/useAccount";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useKeeperProfile } from "@/hooks/useKeeperProfile";
-import { authHeaders } from "@/lib/account";
-import { type ContactMode, createPost } from "@/lib/api";
-import { formatPhone } from "@/lib/contact";
+import { type PublicPost, createPost, updatePost } from "@/lib/api";
 import { districtName } from "@/lib/bd";
 import { FORMATS, LISTINGS, type ListingType, formatLabel } from "@/lib/listing";
-import { managePath, rememberMyPost } from "@/lib/myPosts";
-import { normalizeBdPhone } from "@/lib/phone";
 import { Link, navigate } from "@/lib/router";
+import { toast } from "@/lib/toast";
 import { formatDay, formatTime } from "@/lib/time";
 import { btn } from "@/lib/ui";
 import { cn } from "@/lib/utils";
@@ -33,16 +31,13 @@ function dhakaToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
-const CONTACT_CHOICES: Record<ListingType, [ContactMode, string, string][]> = {
-  gk_needed: [
-    ["direct", "Keepers message me", "They tap Contact host, pass a spam check and see your number. Fastest when kick-off is close."],
-    ["requests", "Keepers send me their number", "Your number stays private. Check this post's page and pick who to WhatsApp."],
-  ],
-  opponent_needed: [
-    ["direct", "Teams message me", "They tap Contact team, pass a spam check and see your number. Fastest when kick-off is close."],
-    ["requests", "Teams send me their number", "Your number stays private. Check this post's page and pick which team to WhatsApp."],
-  ],
-};
+/** A stored post's start, as the form's Dhaka date and time fields. */
+function dhakaParts(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  return { date, time };
+}
 
 function Section({ n, title, children }: { n: string; title: string; children: ReactNode }) {
   return (
@@ -56,30 +51,39 @@ function Section({ n, title, children }: { n: string; title: string; children: R
   );
 }
 
-export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
+/**
+ * Post to a board, or (with `editing`) change a post you made. Posting needs a
+ * Telegram sign-in: that's how "I'm in" messages reach you.
+ */
+export function NewPostPage({ type = "gk_needed", editing }: { type?: ListingType; editing?: PublicPost }) {
   const copy = LISTINGS[type];
   const opponent = type === "opponent_needed";
-  usePageTitle(copy.postCta);
-  // Name and number come from the profile (saved here, or the Telegram account's).
+  const title = editing ? "Edit your post" : copy.postCta;
+  usePageTitle(title);
+  const account = useAccount();
+  // The name comes from the Telegram account (or the profile saved on this phone).
   const profile = useKeeperProfile();
-  const [values, setValues] = useState({
-    team_name: "",
-    district: "",
-    area: "",
-    turf_name: "",
-    date: dhakaToday(),
-    time: "20:00",
-    format: 5,
-    duration: opponent ? 90 : 60,
-    cost: "",
-    slots: 1,
-    notes: "",
-    host_name: profile?.name ?? "",
-    phone: profile?.phone ? formatPhone(profile.phone) : "",
-  });
-  const [mode, setMode] = useState<ContactMode>("direct");
+  const accountName = account.status === "ready" ? account.account.name : "";
+  const [values, setValues] = useState(() => ({
+    team_name: editing?.team_name ?? "",
+    district: editing?.district ?? "",
+    area: editing?.area ?? "",
+    turf_name: editing?.turf_name ?? "",
+    ...(editing ? dhakaParts(editing.start_datetime) : { date: dhakaToday(), time: "20:00" }),
+    format: editing?.players_per_side ?? 5,
+    duration: editing?.duration_minutes ?? (opponent ? 90 : 60),
+    cost: editing?.cost_per_head != null ? String(editing.cost_per_head) : "",
+    slots: editing?.slots_needed ?? 1,
+    notes: editing?.notes ?? "",
+    host_name: editing?.host_name ?? profile?.name ?? "",
+  }));
+  // Signing in mid-form fills in the name once, if it's still empty.
+  const [nameFilled, setNameFilled] = useState(false);
+  if (accountName && !nameFilled) {
+    setNameFilled(true);
+    if (!values.host_name) setValues((v) => ({ ...v, host_name: accountName }));
+  }
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [token, setToken] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
   const [message, setMessage] = useState("");
 
@@ -93,8 +97,6 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
     if (!values.host_name.trim()) next.host_name = opponent ? "Who should teams ask for?" : "Tell keepers your name";
     if (!values.district) next.district = "Choose a district";
     if (!values.area.trim()) next.area = "Which part of town?";
-    const phone = normalizeBdPhone(values.phone);
-    if (!phone) next.phone = "Enter a Bangladeshi mobile number like 01712345678";
     if (Number.isNaN(start.getTime())) next.date = "Pick a date and time";
     else if (start.getTime() <= Date.now()) next.date = "Pick a time in the future";
     const cost = values.cost.trim() === "" ? undefined : Number(values.cost);
@@ -104,15 +106,14 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
       document.getElementById(`f-${Object.keys(next)[0].replace("_", "-")}`)?.focus();
       return;
     }
-    if (!token) return;
+    if (account.status !== "ready" || !account.account.reachable) return;
 
     setStatus("sending");
-    const result = await createPost({
+    const input = {
       listing_type: type,
       team_name: opponent ? values.team_name.trim() : undefined,
       players_per_side: values.format,
       host_name: values.host_name.trim(),
-      phone: phone as string,
       area: values.area.trim(),
       district: values.district,
       turf_name: values.turf_name.trim() || undefined,
@@ -121,22 +122,23 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
       cost_per_head: cost,
       slots_needed: opponent ? 1 : values.slots,
       notes: values.notes.trim() || undefined,
-      contact_mode: mode,
-      turnstile_token: token,
-    }, authHeaders());
+    };
+    const result = editing ? await updatePost(editing.id, input) : await createPost(input);
 
     if (result.ok) {
-      rememberMyPost({ id: result.post.id, token: result.editToken });
-      navigate(managePath(result.post.id, result.editToken, true));
+      toast(editing ? "Saved" : "Posted — we've sent it to your Telegram too");
+      navigate(`/p/${result.data.post.id}`);
       return;
     }
     setStatus("error");
-    setToken(null);
     if (result.failure.fields) setErrors(result.failure.fields);
+    if (result.failure.error === "needs_contact" || result.failure.error === "signed_out") account.refresh();
     setMessage(
-      result.failure.error === "captcha_failed"
-        ? "The spam check didn't pass. Try again."
-        : "Couldn't post that. Check the fields and try again.",
+      result.failure.error === "offline"
+        ? "You're offline. Check your connection."
+        : result.failure.error === "validation"
+          ? "Check the fields marked in red."
+          : "Couldn't save that. Try again.",
     );
   };
 
@@ -151,8 +153,16 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
     <div className={cn("page-x pt-10 pb-24 md:pt-16", copy.tone)}>
       <div className="grid gap-12 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)] lg:gap-20">
         <div>
-          <Breadcrumbs className="mb-6" items={[{ label: copy.board, to: copy.path }, { label: copy.postCta }]} />
+          <Breadcrumbs
+            className="mb-6"
+            items={
+              editing
+                ? [{ label: copy.board, to: copy.path }, { label: "Your post", to: `/p/${editing.id}` }, { label: "Edit" }]
+                : [{ label: copy.board, to: copy.path }, { label: copy.postCta }]
+            }
+          />
           {/* Two separate boards, two separate forms: this just hops between them. */}
+          {!editing && (
           <nav aria-label="What do you need?" className="inline-flex rounded-full border-2 border-line p-1">
             {(["gk_needed", "opponent_needed"] as const).map((t) => (
               <Link
@@ -171,15 +181,18 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
               </Link>
             ))}
           </nav>
+          )}
 
-          <p className="eyebrow mt-8 text-board">{opponent ? "For teams" : "For hosts"} · free · no sign-up</p>
-          <h1 aria-label={copy.postCta} className="on-pitch mt-3.5 font-display text-[64px] leading-[0.86] font-extrabold uppercase md:text-[88px]">
-            <RevealWords text={copy.postCta} />
+          <p className="eyebrow mt-8 text-board">{copy.board} · free</p>
+          <h1 aria-label={title} className="on-pitch mt-3.5 font-display text-[64px] leading-[0.86] font-extrabold uppercase md:text-[88px]">
+            <RevealWords text={title} />
           </h1>
           <p className="mt-4 text-[17px] leading-relaxed text-muted-foreground">
-            {opponent
-              ? "Got the turf, need a team to play? Post your match and teams near you will see it on Opponent Lagbe."
-              : "No goalkeeper for your match? Post it and keepers near you will see it on GK Lagbe."}
+            {editing
+              ? "Change anything below. The post keeps its link, and anyone who offered keeps their place."
+              : opponent
+                ? "Got the turf, need a team to play? Post your match. Teams near you see it, and you get each offer in Telegram."
+                : "No goalkeeper for your match? Post it. Keepers near you see it, and you get each offer in Telegram."}
           </p>
 
           <form noValidate onSubmit={onSubmit} className="mt-10 flex flex-col gap-8">
@@ -359,71 +372,25 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
                 />
                 {err("host_name")}
               </div>
-              <div>
-                <label htmlFor="f-phone" className="text-sm font-semibold">
-                  WhatsApp number
-                </label>
-                <input
-                  id="f-phone"
-                  value={values.phone}
-                  onChange={(e) => set({ phone: e.target.value })}
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder="01712-345678"
-                  className={field}
-                  aria-invalid={errors.phone ? true : undefined}
-                />
-                <p className="mt-1.5 text-[13px] text-subtle">
-                  Never listed on the board.{" "}
-                  {mode === "direct"
-                    ? `It's shown only to ${opponent ? "a team" : "a keeper"} who taps ${copy.directAction} and passes a spam check.`
-                    : `With "send me their number" below, nobody sees it.`}
-                </p>
-                {err("phone")}
-              </div>
+              <p className="-mt-1 text-[13px] text-subtle">
+                Shown on the post. Nobody sees your number: offers come to you in Telegram.
+              </p>
             </Section>
 
-            <Section n={opponent ? "04" : "03"} title={opponent ? "How should teams reach you?" : "How should keepers reach you?"}>
-              {CONTACT_CHOICES[type].map(([value, title, body]) => (
-                <label
-                  key={value}
-                  className={cn(
-                    "flex cursor-pointer gap-3.5 rounded-[16px] border-2 bg-card/80 p-4.5 transition-[border-color,box-shadow] duration-150",
-                    mode === value ? "border-board shadow-[4px_4px_0_var(--board)]" : "border-line hover:border-line-strong",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="contact_mode"
-                    value={value}
-                    checked={mode === value}
-                    onChange={() => setMode(value)}
-                    className="mt-1 size-5 accent-board"
-                  />
-                  <span>
-                    <span className="block font-semibold">{title}</span>
-                    <span className="mt-1 block text-sm leading-snug text-muted-foreground">{body}</span>
-                  </span>
-                </label>
-              ))}
-            </Section>
-
-            <Turnstile
-              onToken={setToken}
-              onError={() => {
-                setToken(null);
-                setStatus("error");
-                setMessage("The spam check couldn't load. Check your connection.");
-              }}
-            />
-
-            <p className="text-[13px] leading-relaxed text-subtle">
-              After posting you get a private manage link — the only way to mark this post filled or delete it. Keep it.
-            </p>
-
-            <button type="submit" disabled={!token || status === "sending"} className={cn(btn.primary, "disabled:opacity-60")}>
-              {!token ? "Checking you're human…" : status === "sending" ? "Posting…" : `Post to ${copy.board}`}
-            </button>
+            {account.status === "loading" ? (
+              <div aria-busy="true" aria-label="Checking your sign-in" className="h-14 rounded-[14px] bg-muted motion-safe:animate-pulse" />
+            ) : account.status !== "ready" ? (
+              <SignIn
+                title="Last step: sign in"
+                why="You'll get each “I'm in” as a Telegram message, with Accept and No thanks buttons. Your details above stay filled in."
+              />
+            ) : !account.account.reachable ? (
+              <NeedsContact onDone={account.refresh} />
+            ) : (
+              <button type="submit" disabled={status === "sending"} className={cn(btn.primary, "disabled:opacity-60")}>
+                {status === "sending" ? "Saving…" : editing ? "Save changes" : `Post to ${copy.board}`}
+              </button>
+            )}
 
             {status === "error" && (
               <p role="alert" className="text-sm text-destructive">
@@ -436,12 +403,9 @@ export function NewPostPage({ type = "gk_needed" }: { type?: ListingType }) {
         <aside aria-label="Preview" className="hidden lg:block">
           <div className="sticky top-28">
             <p className="eyebrow">How it'll look on {copy.board}</p>
-            <Preview type={type} values={values} start={start} mode={mode} />
+            <Preview type={type} values={values} start={start} />
             <p className="mt-4 text-[13px] leading-relaxed text-subtle">
-              Your number is never listed.{" "}
-              {mode === "direct"
-                ? `${opponent ? "A team" : "A keeper"} sees it only after tapping ${copy.directAction} and passing a spam check.`
-                : `Nobody sees it: ${opponent ? "teams" : "keepers"} send you theirs instead.`}
+              {opponent ? "Teams" : "Keepers"} tap {copy.joinAction}. You get each one in Telegram and choose who to accept.
             </p>
           </div>
         </aside>
@@ -455,12 +419,10 @@ function Preview({
   type,
   values,
   start,
-  mode,
 }: {
   type: ListingType;
   values: { team_name: string; area: string; turf_name: string; district: string; format: number; duration: number; cost: string; slots: number; host_name: string };
   start: Date;
-  mode: ContactMode;
 }) {
   const copy = LISTINGS[type];
   const opponent = type === "opponent_needed";
@@ -496,7 +458,7 @@ function Preview({
           ))}
         </p>
         <span className={cn(btn.outline, "pointer-events-none mt-6 w-full")}>
-          {mode === "direct" ? copy.directAction : copy.requestAction}
+          {copy.joinAction}
         </span>
       </div>
     </motion.div>

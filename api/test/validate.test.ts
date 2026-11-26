@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { normalizeBdPhone, validateInterest, validateNewPost } from "../src/posts/validate";
+import { normalizeBdPhone, validateNewPost, validateRequestNote } from "../src/posts/validate";
 
 const NOW = new Date("2026-10-01T10:00:00.000Z");
 const valid = {
   host_name: "  Rafi ",
-  phone: "01712345678",
   area: "Mirpur",
   district: "dhaka",
   start_datetime: "2026-10-01T20:00:00+06:00",
@@ -25,7 +24,7 @@ describe("normalizeBdPhone", () => {
 });
 
 describe("validateNewPost", () => {
-  it("accepts a minimal post, trims text, normalizes phone and time, applies defaults", () => {
+  it("accepts a minimal post, trims text, normalizes the time, applies defaults", () => {
     const r = validateNewPost(valid, NOW);
     expect(r).toEqual({
       ok: true,
@@ -34,7 +33,6 @@ describe("validateNewPost", () => {
         team_name: null,
         players_per_side: null,
         host_name: "Rafi",
-        phone: "8801712345678",
         area: "Mirpur",
         turf_name: null,
         start_datetime: "2026-10-01T14:00:00.000Z",
@@ -42,7 +40,6 @@ describe("validateNewPost", () => {
         cost_per_head: null,
         slots_needed: 1,
         notes: null,
-        contact_mode: "direct",
         district: "dhaka",
         division: "div-dhaka",
       },
@@ -58,14 +55,13 @@ describe("validateNewPost", () => {
   });
 
   it("reports every problem at once", () => {
-    const r = validateNewPost({ phone: "123", start_datetime: "2026-09-30T10:00:00Z", cost_per_head: -5 }, NOW);
+    const r = validateNewPost({ start_datetime: "2026-09-30T10:00:00Z", cost_per_head: -5 }, NOW);
     expect(r.ok).toBe(false);
     expect(!r.ok && Object.keys(r.errors).sort()).toEqual([
       "area",
       "cost_per_head",
       "district",
       "host_name",
-      "phone",
       "start_datetime",
     ]);
   });
@@ -121,33 +117,14 @@ describe("validateNewPost", () => {
   });
 });
 
-describe("contact_mode", () => {
-  it("accepts direct and requests", () => {
-    const r = validateNewPost({ ...valid, contact_mode: "requests" }, NOW);
-    expect(r.ok && r.value.contact_mode).toBe("requests");
+describe("validateRequestNote", () => {
+  it("keeps an optional short note", () => {
+    expect(validateRequestNote({ note: " Can do 90 min " })).toEqual({ ok: true, value: "Can do 90 min" });
+    expect(validateRequestNote({})).toEqual({ ok: true, value: null });
   });
 
-  it("rejects anything else", () => {
-    const r = validateNewPost({ ...valid, contact_mode: "email" }, NOW);
-    expect(!r.ok && r.errors.contact_mode).toBeTruthy();
-  });
-});
-
-describe("validateInterest", () => {
-  it("accepts a keeper's name, phone and optional note", () => {
-    expect(validateInterest({ name: " Mehedi ", phone: "019 1234 5678", note: " 5 yrs in goal " })).toEqual({
-      ok: true,
-      value: { name: "Mehedi", phone: "8801912345678", note: "5 yrs in goal" },
-    });
-    expect(validateInterest({ name: "Mehedi", phone: "01912345678" })).toEqual({
-      ok: true,
-      value: { name: "Mehedi", phone: "8801912345678", note: null },
-    });
-  });
-
-  it("reports missing name, bad phone and long note", () => {
-    const r = validateInterest({ phone: "123", note: "x".repeat(201) });
-    expect(!r.ok && Object.keys(r.errors).sort()).toEqual(["name", "note", "phone"]);
+  it("refuses a long note", () => {
+    expect(validateRequestNote({ note: "x".repeat(201) }).ok).toBe(false);
   });
 });
 

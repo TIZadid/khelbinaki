@@ -1,106 +1,65 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadTelegramKeys } from "@/lib/alerts";
-import { loadAlertPrefs } from "@/lib/alertPrefs";
-import { saveKeeperProfile } from "@/lib/keeper";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AlertsPage } from "./AlertsPage";
 
-function stubPush(subscribed = false) {
-  const subscription = { endpoint: "https://push.example/sub", toJSON: () => ({ endpoint: "https://push.example/sub" }), unsubscribe: vi.fn() };
-  const manager = { getSubscription: vi.fn(async () => (subscribed ? subscription : null)), subscribe: vi.fn(async () => subscription) };
-  vi.stubGlobal("Notification", { permission: "default", requestPermission: vi.fn(async () => "granted") });
-  vi.stubGlobal("PushManager", class {});
-  Object.defineProperty(navigator, "serviceWorker", {
-    configurable: true,
-    value: { register: vi.fn(async () => ({ pushManager: manager })), getRegistration: vi.fn(async () => ({ pushManager: manager })), ready: Promise.resolve() },
-  });
-}
+const ACCOUNT = { name: "Mehedi", phone: null, username: "mehedi", reachable: true, note: "", regions: ["sylhet"] };
 
-function stubApi() {
-  const calls: { url: string; body: unknown }[] = [];
+/** A signed-in person whose alerts are currently `alerts`. */
+function stubApi(alerts = { on: false, regions: [] as string[], boards: [] as string[] }) {
+  const calls: { url: string; method: string; body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      if (/\/alerts\/telegram\/[^/]+$/.test(url)) return new Response(JSON.stringify({ status: "linked", regions: "dhaka", board: "gk_needed" }));
-      return new Response(JSON.stringify({ ok: true }));
+      const method = init?.method ?? "GET";
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ url, method, body });
+      if (url.endsWith("/me/alerts") && method === "PUT") return Response.json({ on: true, ...(body as object) });
+      if (url.endsWith("/me/alerts") && method === "DELETE") return Response.json({ on: false, regions: [], boards: [] });
+      if (url.endsWith("/me/alerts")) return Response.json(alerts);
+      if (url.endsWith("/me") && method === "PUT") return Response.json({ account: { ...ACCOUNT, ...(body as object) } });
+      if (url.endsWith("/me")) return Response.json({ account: ACCOUNT, posts: [] });
+      return Response.json({});
     }),
   );
   return calls;
 }
 
-const board = (name: RegExp) => screen.getByRole("button", { name });
-
-beforeEach(() => stubPush());
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.localStorage.clear();
   window.history.pushState(null, "", "/");
 });
 
 describe("AlertsPage", () => {
-  it("starts on GK Lagbe in the keeper's places, and never lets both boards go off", () => {
+  it("asks a signed-out visitor to sign in with Telegram", () => {
     stubApi();
-    saveKeeperProfile({ name: "Mehedi", phone: "", regions: ["dhaka"], note: "" });
     render(<AlertsPage />);
-
-    expect(board(/^gk lagbe/i)).toHaveAttribute("aria-pressed", "true");
-    expect(board(/^opponent lagbe/i)).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Remove Dhaka" })).toBeInTheDocument();
-
-    fireEvent.click(board(/^gk lagbe/i));
-    expect(board(/^gk lagbe/i)).toHaveAttribute("aria-pressed", "true");
-
-    fireEvent.click(board(/^opponent lagbe/i));
-    fireEvent.click(board(/^gk lagbe/i));
-    expect(board(/^gk lagbe/i)).toHaveAttribute("aria-pressed", "false");
-    expect(loadAlertPrefs()).toEqual({ boards: ["opponent_needed"], regions: ["dhaka"] });
+    expect(screen.getByRole("button", { name: /continue with telegram/i })).toBeInTheDocument();
   });
 
-  it("turns on the board a 'Get alerts' link asked for, with one Telegram row per board", () => {
-    stubApi();
+  it("starts from the account's places and turns alerts on for the chosen boards", async () => {
+    window.localStorage.setItem("khelbinaki.session.v1", "s".repeat(43));
     window.history.pushState(null, "", "/alerts?board=opp");
-    render(<AlertsPage />);
-    expect(board(/^opponent lagbe/i)).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /connect telegram for gk lagbe/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /connect telegram for opponent lagbe/i })).toBeInTheDocument();
-  });
-
-  it("moves alerts that are already on, and turns a bot off when its board is switched off", async () => {
-    stubPush(true);
     const calls = stubApi();
-    window.localStorage.setItem("khelbinaki.telegram.v2", JSON.stringify({ gk: { code: "gkcode", link: "l" } }));
-    window.history.pushState(null, "", "/alerts?board=opp");
     render(<AlertsPage />);
 
-    fireEvent.change(screen.getByLabelText(/districts or divisions/i), { target: { value: "sylhet" } });
-    await waitFor(() =>
-      expect(calls.find((c) => c.url.endsWith("/alerts/regions"))?.body).toEqual({
-        endpoint: "https://push.example/sub",
-        regions: ["sylhet"],
-        boards: ["gk_needed", "opponent_needed"],
-      }),
-    );
-    expect(calls.some((c) => c.url.endsWith("/alerts/telegram/gkcode/regions"))).toBe(true);
-    expect(await screen.findByRole("status")).toHaveTextContent(/follow these choices/i);
+    expect(await screen.findByText(/off\. pick below/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /remove sylhet/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /opponent lagbe/i })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: /turn on alerts/i }));
 
-    fireEvent.click(board(/^gk lagbe/i));
-    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/alerts/telegram/gkcode/off"))).toBe(true));
-    expect(loadTelegramKeys()).toEqual({});
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/me/alerts") && c.method === "PUT")).toBe(true));
+    const put = calls.find((c) => c.url.endsWith("/me/alerts") && c.method === "PUT");
+    expect(put?.body).toEqual({ boards: ["gk_needed", "opponent_needed"], regions: ["sylhet"] });
+    expect(await screen.findByText(/on for gk lagbe and opponent lagbe, in sylhet/i)).toBeInTheDocument();
   });
 
-  it("shows a connected bot as on", async () => {
-    stubApi();
-    window.localStorage.setItem("khelbinaki.telegram.v2", JSON.stringify({ gk: { code: "gkcode", link: "l" } }));
+  it("turns alerts off", async () => {
+    window.localStorage.setItem("khelbinaki.session.v1", "s".repeat(43));
+    const calls = stubApi({ on: true, regions: [], boards: ["gk_needed"] });
     render(<AlertsPage />);
-    const how = within(screen.getByRole("region", { name: /how\?/i }));
-    expect(await how.findByText(/on\. watching dhaka/i)).toBeInTheDocument();
-  });
-});
-
-describe("Telegram keys", () => {
-  it("carries a key saved before Opponent Lagbe had a bot over as the GK key", () => {
-    window.localStorage.setItem("khelbinaki.telegram.v1", JSON.stringify({ code: "old", link: "https://t.me/gklagbebot?start=old" }));
-    expect(loadTelegramKeys()).toEqual({ gk: { code: "old", link: "https://t.me/gklagbebot?start=old" } });
-    expect(window.localStorage.getItem("khelbinaki.telegram.v1")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /turn off/i }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    expect(await screen.findByText(/off\. pick below/i)).toBeInTheDocument();
   });
 });

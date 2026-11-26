@@ -7,7 +7,6 @@ const post: PublicPost = {
   listing_type: "gk_needed",
   team_name: null,
   players_per_side: 5,
-  contact_mode: "direct",
   host_name: "Rafi",
   area: "Mirpur",
   district: "dhaka",

@@ -1,11 +1,10 @@
-import { ArrowRight, ArrowUpRight, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { type MotionValue, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { Feed } from "@/components/feed/Feed";
 import { HeroBall } from "@/components/hero/HeroBall";
 import { CountUp } from "@/components/motion/CountUp";
 import { FadeUp } from "@/components/motion/FadeUp";
-import { Magnetic } from "@/components/motion/Magnetic";
 import { Marquee } from "@/components/motion/Marquee";
 import { RevealWords } from "@/components/motion/RevealWords";
 import { Spotlight } from "@/components/motion/Spotlight";
@@ -18,7 +17,6 @@ import { fetchFeed, type PublicPost } from "@/lib/api";
 import { LISTINGS, type ListingType } from "@/lib/listing";
 import { Link } from "@/lib/router";
 import { scrollToTarget } from "@/lib/smoothScroll";
-import { btn } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -27,21 +25,21 @@ const steps = [
   {
     n: "01",
     title: "Post the gap",
-    body: "Need a keeper, or a team to play against? Turf, time, how many a side and the cost. Thirty seconds, no sign-up.",
+    body: "Need a keeper, or a team to play against? Turf, time, how many a side and the cost. Sign in with Telegram once, post in thirty seconds.",
   },
   {
     n: "02",
-    title: "Players find you",
-    body: "Keepers browse GK Lagbe, teams browse Opponent Lagbe. They pick the games near them that suit them.",
+    title: "Players say I'm in",
+    body: "Keepers and teams near you see it on the board and in their Telegram alerts. One tap sends you their name.",
   },
   {
     n: "03",
-    title: "Settle it on WhatsApp",
-    body: "They message you, or leave their number for you to pick from. Mark the post filled once you're sorted.",
+    title: "Accept, then chat",
+    body: "Tap Accept in Telegram and you both get each other's Telegram. Sort the rest there, then mark the post filled.",
   },
 ];
 
-const marquee = ["GK Lagbe", "Opponent Lagbe", "5-a-side", "6-a-side", "7-a-side", "Free forever", "No sign-up", "Khelbi naki?"];
+const marquee = ["GK Lagbe", "Opponent Lagbe", "5-a-side", "6-a-side", "7-a-side", "Free forever", "On Telegram", "Khelbi naki?"];
 
 export function HomePage() {
   const { state, retry } = useAsync(fetchFeed, []);
@@ -91,7 +89,6 @@ export function HomePage() {
       <Feed type="opponent_needed" index="02" mode="preview" state={state} retry={retry} now={now} />
 
       <HowItWorks />
-      <Closing />
     </>
   );
 }
@@ -153,12 +150,12 @@ function Hero({ state, openOf }: { state: AsyncState<PublicPost[]>; openOf: (typ
           {/* Phones get the short version: what it is and what to do, before the fold. */}
           <p className="max-w-[34rem] text-[17px] leading-relaxed text-muted-foreground sm:hidden">
             Free futsal board for Bangladesh. <span className="text-foreground">Need a keeper or a match?</span> Post it,
-            settle it on WhatsApp.
+            sort it on Telegram.
           </p>
           <p className="hidden max-w-[34rem] text-[17px] leading-relaxed text-muted-foreground sm:block md:text-xl">
             The free board for underground futsal. <span className="text-foreground">Need a keeper?</span> Post it on GK
-            Lagbe. <span className="text-foreground">Looking for a team to play?</span> Post it on Opponent Lagbe. Settle
-            it on WhatsApp. No sign-up.
+            Lagbe. <span className="text-foreground">Looking for a team to play?</span> Post it on Opponent Lagbe. Players
+            say “I'm in”, you accept, and you sort the rest on Telegram.
           </p>
         </FadeUp>
 
@@ -252,7 +249,7 @@ function HowItWorks() {
             <RevealWords text="works" inView delay={0.08} className="block" wordClassName="text-board" />
           </h2>
           <p className="max-w-sm text-[15px] leading-relaxed text-muted-foreground md:text-[17px]">
-            Same three steps whether you need a keeper or a team to play. Nobody signs up, nobody pays.
+            Same three steps whether you need a keeper or a team to play. Free, and nobody sees your number.
           </p>
         </div>
 
@@ -297,49 +294,5 @@ function Step({ step, i, progress }: { step: (typeof steps)[number]; i: number; 
         <p className="mt-2.5 text-[15px] leading-relaxed text-muted-foreground md:mt-3 md:text-[17px]">{step.body}</p>
       </div>
     </li>
-  );
-}
-
-function Closing() {
-  return (
-    <section aria-labelledby="closing-heading" className="relative border-t">
-      <div className="page-x flex flex-col items-center py-24 text-center md:py-36">
-        <p className="eyebrow text-board">Your move</p>
-        <h2 id="closing-heading" className="on-pitch mt-5 font-display text-[clamp(3.25rem,11vw,8rem)] leading-[0.84] font-extrabold uppercase">
-          <RevealWords text="Need a keeper?" inView className="block" />
-          <RevealWords text="Need a match?" inView delay={0.1} className="block" wordClassName="text-board" />
-        </h2>
-        <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-muted-foreground">
-          Post it free. Players near you see it right away, and you settle the rest on WhatsApp.
-        </p>
-        <div className="mt-10 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <Magnetic className="flex">
-            <Link to={LISTINGS.gk_needed.newPath} className={cn(btn.primary, LISTINGS.gk_needed.tone, "w-full sm:w-auto")}>
-              {LISTINGS.gk_needed.postCta} <ArrowUpRight aria-hidden="true" className="size-[18px]" />
-            </Link>
-          </Magnetic>
-          <Magnetic className="flex">
-            <Link
-              to={LISTINGS.opponent_needed.newPath}
-              className={cn(btn.outline, LISTINGS.opponent_needed.tone, "h-14 w-full border-board px-7 text-[17px] text-board sm:w-auto")}
-            >
-              {LISTINGS.opponent_needed.postCta} <ArrowUpRight aria-hidden="true" className="size-[18px]" />
-            </Link>
-          </Magnetic>
-        </div>
-        <p className="mt-10 text-[15px] text-subtle">
-          Want something else on the board?{" "}
-          <a
-            href="https://github.com/TIZadid/khelbinaki/issues"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="link-draw font-semibold text-board"
-          >
-            Tell us here
-          </a>
-          .
-        </p>
-      </div>
-    </section>
   );
 }

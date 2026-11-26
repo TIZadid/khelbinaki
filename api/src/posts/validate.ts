@@ -9,7 +9,6 @@ export type NewPost = {
   team_name: string | null;
   players_per_side: number | null;
   host_name: string;
-  phone: string;
   area: string;
   turf_name: string | null;
   start_datetime: string;
@@ -17,21 +16,16 @@ export type NewPost = {
   cost_per_head: number | null;
   slots_needed: number;
   notes: string | null;
-  contact_mode: ContactMode;
   district: string;
   division: string;
 };
-
-export type NewInterest = { name: string; phone: string; note: string | null };
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> };
 
 const MAX_DAYS_AHEAD = 60;
 const DAY_MS = 86_400_000;
-const CONTACT_MODES: readonly string[] = ["direct", "requests"];
-const PHONE_ERROR = "Enter a Bangladeshi mobile number like 01712345678";
 
-// Bangladeshi mobile: 01[3-9] + 8 digits, optional 88 country code. Stored as 8801XXXXXXXXX for wa.me.
+// Bangladeshi mobile: 01[3-9] + 8 digits, optional 88 country code. Stored as 8801XXXXXXXXX.
 export function normalizeBdPhone(raw: string): string | null {
   const match = /^(?:88)?(01[3-9]\d{8})$/.exec(raw.replace(/\D/g, ""));
   return match ? `88${match[1]}` : null;
@@ -70,19 +64,11 @@ function fieldReader(input: unknown) {
     return value;
   };
 
-  const phone = (key: string): string | null => {
-    const raw = text(key, 20, true);
-    if (raw === null) return null;
-    const normalized = normalizeBdPhone(raw);
-    if (!normalized) errors[key] = PHONE_ERROR;
-    return normalized;
-  };
-
-  return { body, errors, text, int, phone };
+  return { body, errors, text, int };
 }
 
 export function validateNewPost(input: unknown, now: Date): Validation<NewPost> {
-  const { body, errors, text, int, phone: readPhone } = fieldReader(input);
+  const { body, errors, text, int } = fieldReader(input);
 
   let listing_type: ListingType = "gk_needed";
   if (body.listing_type !== undefined) {
@@ -90,15 +76,6 @@ export function validateNewPost(input: unknown, now: Date): Validation<NewPost> 
       listing_type = body.listing_type as ListingType;
     } else {
       errors.listing_type = "Choose gk_needed or opponent_needed";
-    }
-  }
-
-  let contact_mode: ContactMode = "direct";
-  if (body.contact_mode !== undefined) {
-    if (typeof body.contact_mode === "string" && CONTACT_MODES.includes(body.contact_mode)) {
-      contact_mode = body.contact_mode as ContactMode;
-    } else {
-      errors.contact_mode = "Choose direct or requests";
     }
   }
 
@@ -129,7 +106,6 @@ export function validateNewPost(input: unknown, now: Date): Validation<NewPost> 
   }
   // Opponent posts always want exactly one team.
   const slots_needed = listing_type === "opponent_needed" ? 1 : (int("slots_needed", 1, 5) ?? 1);
-  const phone = readPhone("phone");
 
   let start_datetime: string | null = null;
   const rawStart = text("start_datetime", 40, true);
@@ -151,7 +127,6 @@ export function validateNewPost(input: unknown, now: Date): Validation<NewPost> 
       team_name: listing_type === "opponent_needed" ? team_name : null,
       players_per_side,
       host_name: host_name as string,
-      phone: phone as string,
       area: area as string,
       turf_name,
       start_datetime: start_datetime as string,
@@ -159,19 +134,16 @@ export function validateNewPost(input: unknown, now: Date): Validation<NewPost> 
       cost_per_head,
       slots_needed,
       notes,
-      contact_mode,
       district: district as string,
       division: division as string,
     },
   };
 }
 
-export function validateInterest(input: unknown): Validation<NewInterest> {
-  const { errors, text, phone: readPhone } = fieldReader(input);
-  const name = text("name", 60, true);
-  const phone = readPhone("phone");
+/** The optional line a player adds to "I'm in". */
+export function validateRequestNote(input: unknown): Validation<string | null> {
+  const { errors, text } = fieldReader(input);
   const note = text("note", 200, false);
-
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { name: name as string, phone: phone as string, note } };
+  return { ok: true, value: note };
 }

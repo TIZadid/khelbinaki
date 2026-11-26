@@ -1,4 +1,5 @@
-import type { ContactMode, ListingType, NewInterest, NewPost } from "./validate";
+import { randomToken } from "../lib/random";
+import type { ContactMode, ListingType, NewPost } from "./validate";
 
 export type PostStatus = "open" | "filled" | "archived";
 
@@ -22,29 +23,21 @@ export type PublicPost = {
   created_at: string;
 };
 
-// What the keeper-action gate needs, including the private phone.
-export type ContactInfo = {
-  phone: string;
-  status: PostStatus;
-  start_datetime: string;
-  contact_mode: ContactMode;
-};
-
-export type Interest = { name: string; phone: string; note: string | null; created_at: string };
-
-export const MAX_INTERESTS = 30;
-
-// Everything except edit_token and phone (both private) and lat/lng (unused for now).
-const PUBLIC_COLUMNS =
+// Everything except edit_token, phone and owner_tg_id (all private) and lat/lng (unused for now).
+export const PUBLIC_COLUMNS =
   "id, listing_type, team_name, players_per_side, contact_mode, host_name, area, district, division, turf_name, start_datetime, duration_minutes, cost_per_head, slots_needed, notes, status, created_at";
 
 const FEED_LIMIT = 100;
 
-export async function insertPost(db: D1Database, id: string, editToken: string, post: NewPost): Promise<PublicPost> {
+/**
+ * A new post always belongs to a Telegram account. The old phone / contact-mode /
+ * edit-token columns are filled with placeholders nobody ever sees.
+ */
+export async function insertPost(db: D1Database, id: string, ownerTgId: string, post: NewPost): Promise<PublicPost> {
   const row = await db
     .prepare(
-      `INSERT INTO posts (id, listing_type, team_name, players_per_side, host_name, phone, area, district, division, turf_name, start_datetime, duration_minutes, cost_per_head, slots_needed, notes, contact_mode, edit_token)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO posts (id, listing_type, team_name, players_per_side, host_name, phone, area, district, division, turf_name, start_datetime, duration_minutes, cost_per_head, slots_needed, notes, contact_mode, edit_token, owner_tg_id)
+       VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requests', ?, ?)
        RETURNING ${PUBLIC_COLUMNS}`,
     )
     .bind(
@@ -53,7 +46,6 @@ export async function insertPost(db: D1Database, id: string, editToken: string, 
       post.team_name,
       post.players_per_side,
       post.host_name,
-      post.phone,
       post.area,
       post.district,
       post.division,
@@ -63,12 +55,39 @@ export async function insertPost(db: D1Database, id: string, editToken: string, 
       post.cost_per_head,
       post.slots_needed,
       post.notes,
-      post.contact_mode,
-      editToken,
+      randomToken(),
+      ownerTgId,
     )
     .first<PublicPost>();
   if (!row) throw new Error("insert returned no row");
   return row;
+}
+
+/** The host changes the details. The board (listing_type) can't change. */
+export async function updatePost(db: D1Database, id: string, post: NewPost): Promise<PublicPost | null> {
+  return db
+    .prepare(
+      `UPDATE posts SET team_name = ?, players_per_side = ?, host_name = ?, area = ?, district = ?, division = ?, turf_name = ?,
+         start_datetime = ?, duration_minutes = ?, cost_per_head = ?, slots_needed = ?, notes = ?
+       WHERE id = ? AND status != 'archived'
+       RETURNING ${PUBLIC_COLUMNS}`,
+    )
+    .bind(
+      post.listing_type === "opponent_needed" ? post.team_name : null,
+      post.players_per_side,
+      post.host_name,
+      post.area,
+      post.district,
+      post.division,
+      post.turf_name,
+      post.start_datetime,
+      post.duration_minutes,
+      post.cost_per_head,
+      post.slots_needed,
+      post.notes,
+      id,
+    )
+    .first<PublicPost>();
 }
 
 export async function listFeed(
@@ -103,68 +122,28 @@ export async function getPost(db: D1Database, id: string): Promise<PublicPost | 
   return db.prepare(`SELECT ${PUBLIC_COLUMNS} FROM posts WHERE id = ?`).bind(id).first<PublicPost>();
 }
 
-export async function getContactInfo(db: D1Database, id: string): Promise<ContactInfo | null> {
-  return db
-    .prepare("SELECT phone, status, start_datetime, contact_mode FROM posts WHERE id = ?")
-    .bind(id)
-    .first<ContactInfo>();
+export type Ownership = { owner_tg_id: string | null; edit_token: string; status: PostStatus; start_datetime: string };
+
+export async function ownership(db: D1Database, id: string): Promise<Ownership | null> {
+  return db.prepare("SELECT owner_tg_id, edit_token, status, start_datetime FROM posts WHERE id = ?").bind(id).first<Ownership>();
 }
 
-export async function setStatus(
-  db: D1Database,
-  id: string,
-  token: string,
-  status: "open" | "filled",
-): Promise<"ok" | "not_found" | "forbidden"> {
-  const res = await db
-    .prepare("UPDATE posts SET status = ? WHERE id = ? AND edit_token = ? AND status != 'archived'")
-    .bind(status, id, token)
-    .run();
-  if (res.meta.changes > 0) return "ok";
-  const exists = await db.prepare("SELECT 1 FROM posts WHERE id = ?").bind(id).first();
-  return exists ? "forbidden" : "not_found";
+/** Signed-in owner, or (posts from before 2026-11-26) the old edit token. */
+export function isOwner(row: Ownership, tgId: string | null, token: string | undefined): boolean {
+  return Boolean((tgId && row.owner_tg_id === tgId) || (token && row.edit_token === token));
 }
 
-// Same phone twice on one post is ignored (UNIQUE), so resubmitting is harmless.
-export async function addInterest(
-  db: D1Database,
-  interestId: string,
-  postId: string,
-  interest: NewInterest,
-): Promise<"created" | "duplicate" | "full"> {
-  const count = await db.prepare("SELECT COUNT(*) AS n FROM interests WHERE post_id = ?").bind(postId).first<{ n: number }>();
-  if ((count?.n ?? 0) >= MAX_INTERESTS) return "full";
-  const res = await db
-    .prepare("INSERT OR IGNORE INTO interests (id, post_id, name, phone, note) VALUES (?, ?, ?, ?, ?)")
-    .bind(interestId, postId, interest.name, interest.phone, interest.note)
-    .run();
-  return res.meta.changes > 0 ? "created" : "duplicate";
+export async function setStatus(db: D1Database, id: string, status: "open" | "filled"): Promise<boolean> {
+  const res = await db.prepare("UPDATE posts SET status = ? WHERE id = ? AND status != 'archived'").bind(status, id).run();
+  return res.meta.changes > 0;
 }
 
-export async function listInterests(
-  db: D1Database,
-  postId: string,
-  token: string,
-): Promise<Interest[] | "not_found" | "forbidden"> {
-  const owner = await db.prepare("SELECT edit_token FROM posts WHERE id = ?").bind(postId).first<{ edit_token: string }>();
-  if (!owner) return "not_found";
-  if (!token || owner.edit_token !== token) return "forbidden";
-  const { results } = await db
-    .prepare("SELECT name, phone, note, created_at FROM interests WHERE post_id = ? ORDER BY created_at ASC, rowid ASC")
-    .bind(postId)
-    .all<Interest>();
-  return results;
-}
-
-/** Removes a post and every request sent to it. The edit token proves ownership. */
-export async function deletePost(db: D1Database, id: string, token: string): Promise<"ok" | "not_found" | "forbidden"> {
-  const owner = await db.prepare("SELECT edit_token FROM posts WHERE id = ?").bind(id).first<{ edit_token: string }>();
-  if (!owner) return "not_found";
-  if (!token || owner.edit_token !== token) return "forbidden";
+/** Removes a post and every request sent to it. */
+export async function deletePost(db: D1Database, id: string): Promise<void> {
   // Requests first, so this never depends on foreign-key cascades being on.
   await db.batch([
+    db.prepare("DELETE FROM requests WHERE post_id = ?").bind(id),
     db.prepare("DELETE FROM interests WHERE post_id = ?").bind(id),
     db.prepare("DELETE FROM posts WHERE id = ?").bind(id),
   ]);
-  return "ok";
 }

@@ -7,6 +7,74 @@ import { LISTINGS } from "@/lib/listing";
 import { Link } from "@/lib/router";
 import { cn } from "@/lib/utils";
 
+
+const link = "link-inline font-semibold";
+
+/** The whole flow, step by step, for each side. Shown first on Help. */
+const GUIDES = {
+  hosting: {
+    label: "I'm hosting",
+    steps: [
+      { title: "Tap Post", body: "The big Post button at the bottom (or Need a keeper / Need an opponent). Pick which one you need." },
+      { title: "Fill it in", body: "District, area, day, time, how many a side and the cost. Thirty seconds." },
+      { title: "Sign in with Telegram", body: "The first time only. Tap Open Telegram, press Start in our bot, come back. That's it." },
+      { title: "Wait for offers", body: "Every “I'm in” arrives as a Telegram message with Accept and No thanks buttons." },
+      { title: "Accept someone", body: "You both get each other's Telegram. Chat there and sort the details." },
+      { title: "Mark it filled", body: "From the message in Telegram, or your post's page. Everyone still waiting is told." },
+    ],
+  },
+  playing: {
+    label: "I'm playing",
+    steps: [
+      { title: "Open a board", body: "GK Lagbe if you keep goal, Opponent Lagbe if your team wants a match. Tap your district." },
+      { title: "Pick a game", body: "Tap a row to see the turf, time, cost and notes." },
+      { title: "Tap I'm in", body: "Add a short note if you like. The first time, sign in with Telegram (one tap on Start)." },
+      { title: "Wait for the host", body: "They get your name in Telegram. You hear back there, usually quickly." },
+      { title: "Accepted? Chat", body: "You both get each other's Telegram. Sort the details and go play." },
+      { title: "Never miss one", body: "Turn on Alerts: our bot messages you when a game near you goes up, with an I'm in button." },
+    ],
+  },
+} as const;
+
+function Guide() {
+  const [side, setSide] = useState<keyof typeof GUIDES>("hosting");
+  return (
+    <section aria-labelledby="guide-heading" className="mt-8">
+      <h2 id="guide-heading" className="eyebrow text-primary">
+        How it works
+      </h2>
+      <div role="tablist" aria-label="Who are you?" className="mt-3 inline-flex rounded-full border-2 border-line p-1">
+        {(Object.keys(GUIDES) as (keyof typeof GUIDES)[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={side === key}
+            onClick={() => setSide(key)}
+            className={cn(
+              "rounded-full px-4 py-2 font-mono text-[13px] tracking-[0.04em] uppercase transition-colors",
+              side === key ? "bg-paper text-ink" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {GUIDES[key].label}
+          </button>
+        ))}
+      </div>
+      <ol role="tabpanel" aria-label={GUIDES[side].label} className="mt-4 grid gap-3 sm:grid-cols-2">
+        {GUIDES[side].steps.map((step, i) => (
+          <li key={step.title} className="flex gap-3.5 rounded-[16px] border-2 border-line bg-card/80 p-4">
+            <span className="font-display text-[28px] leading-none text-primary">{i + 1}</span>
+            <span>
+              <span className="block font-display text-xl leading-none uppercase">{step.title}</span>
+              <span className="mt-1.5 block text-[15px] leading-snug text-muted-foreground">{step.body}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 type Answer = { q: string; a: ReactNode; words: string };
 
 // Plain words, short sentences, the answer first (GOV.UK / Readability Guidelines).
@@ -19,28 +87,44 @@ const GROUPS: { title: string; items: Answer[] }[] = [
         a: (
           <>
             A free board for futsal in Bangladesh. Teams post when they need a goalkeeper (<b>GK Lagbe</b>) or a team to
-            play (<b>Opponent Lagbe</b>). Players see it and get in touch on WhatsApp.
+            play (<b>Opponent Lagbe</b>). Players tap <b>I'm in</b>, the host accepts, and they talk on Telegram.
           </>
         ),
         words: "about what is free board",
       },
       {
         q: "Does it cost anything?",
-        a: "No. It is free. There are no fees, no ads and you do not need to sign up.",
+        a: "No. It is free. There are no fees and no ads.",
         words: "free cost money price pay",
+      },
+      {
+        q: "Why Telegram?",
+        a: "It lets us message you the moment someone wants your game, with buttons to answer — for free. Everyone gets the same simple flow, and nobody's number is listed anywhere.",
+        words: "why telegram whatsapp app",
       },
       {
         q: "Do I need an account?",
         a: (
           <>
-            No. Everything works without one. If you want your details and posts on every phone, you can{" "}
-            <Link to="/me" className="link-inline font-semibold text-primary">
-              continue with Telegram
-            </Link>
-            . It is optional.
+            Only to post or to say <b>I'm in</b>. Looking at the boards needs nothing. Signing in is one tap: press{" "}
+            <b>Start</b> in our Telegram bot. Do it from{" "}
+            <Link to="/me" className={cn(link, "text-primary")}>
+              Me
+            </Link>{" "}
+            or when you first post.
           </>
         ),
         words: "account sign up login telegram register",
+      },
+      {
+        q: "Telegram is on a different phone. Can I still sign in?",
+        a: "Yes. On the phone with Telegram, send /login to @gklagbebot. Type the 6-digit code it sends you on the site.",
+        words: "login code other phone computer laptop otp",
+      },
+      {
+        q: "Can I put the site on my home screen like an app?",
+        a: "Yes. On Android, open the browser menu and tap Install app (or Add to Home screen). On iPhone, tap Share, then Add to Home Screen. It opens full screen, like an app.",
+        words: "app install home screen download android iphone",
       },
     ],
   },
@@ -52,10 +136,10 @@ const GROUPS: { title: string; items: Answer[] }[] = [
         a: (
           <>
             Open{" "}
-            <Link to={LISTINGS.gk_needed.path} className="link-inline font-semibold text-gk">
+            <Link to={LISTINGS.gk_needed.path} className={cn(link, "text-gk")}>
               GK Lagbe
             </Link>
-            . Pick your district, or search your area. Tap a game, then tap <b>Contact host</b> or <b>I'm interested</b>.
+            . Pick your district, or search your area. Tap a game, then tap <b>I'm in</b>.
           </>
         ),
         words: "keeper goalkeeper find game gk lagbe join play",
@@ -65,23 +149,29 @@ const GROUPS: { title: string; items: Answer[] }[] = [
         a: (
           <>
             Open{" "}
-            <Link to={LISTINGS.opponent_needed.path} className="link-inline font-semibold text-opp">
+            <Link to={LISTINGS.opponent_needed.path} className={cn(link, "text-opp")}>
               Opponent Lagbe
             </Link>
-            . Pick a team near you, then tap <b>Contact team</b> or <b>Take them on</b>.
+            . Pick a team near you, then tap <b>We'll play</b>.
           </>
         ),
         words: "team opponent match find play against",
+      },
+      {
+        q: "What happens after I tap I'm in?",
+        a: "The host gets your name (and your note) in Telegram. If they accept, you both get each other's Telegram and sort the rest there. If they say no thanks, or fill the game, our bot tells you.",
+        words: "after im in interested request accept wait",
       },
       {
         q: "How do I hear about new games?",
         a: (
           <>
             Turn on{" "}
-            <Link to="/alerts" className="link-inline font-semibold text-primary">
+            <Link to="/alerts" className={cn(link, "text-primary")}>
               Alerts
             </Link>
-            . Pick the board and your places. You can get a message on this phone, on Telegram, or both.
+            . Pick the board and your places. Our bot messages you on Telegram, with an <b>I'm in</b> button right in the
+            message.
           </>
         ),
         words: "alerts notification telegram new games notify",
@@ -92,58 +182,35 @@ const GROUPS: { title: string; items: Answer[] }[] = [
     title: "Posting",
     items: [
       {
-        q: "How do I post that I need a keeper?",
+        q: "How do I post?",
         a: (
           <>
-            Tap{" "}
-            <Link to={LISTINGS.gk_needed.newPath} className="link-inline font-semibold text-gk">
+            Tap the big <b>Post</b> button at the bottom (or{" "}
+            <Link to={LISTINGS.gk_needed.newPath} className={cn(link, "text-gk")}>
               Need a keeper
-            </Link>
-            . Fill in the place, time and cost. Tap <b>Post</b>. Then save the private link you get.
-          </>
-        ),
-        words: "post need keeper create add",
-      },
-      {
-        q: "How do I post that my team needs an opponent?",
-        a: (
-          <>
-            Tap{" "}
-            <Link to={LISTINGS.opponent_needed.newPath} className="link-inline font-semibold text-opp">
+            </Link>{" "}
+            /{" "}
+            <Link to={LISTINGS.opponent_needed.newPath} className={cn(link, "text-opp")}>
               Need an opponent
             </Link>
-            . Add your team name, how many a side, the place and time. Tap <b>Post</b>.
+            ). Fill in the place, time and cost, sign in with Telegram if you haven't, and tap <b>Post</b>.
           </>
         ),
-        words: "post opponent team match create add",
+        words: "post need keeper opponent create add",
       },
       {
-        q: "What is the manage link?",
-        a: "After you post, you get a private link. It is the only way to mark your post filled or delete it. Send it to yourself on WhatsApp. Do not share it with players — share the post link instead.",
-        words: "manage link private edit key",
+        q: "Where do I see who wants my game?",
+        a: "Each one arrives as a Telegram message with Accept and No thanks. They are also listed on your post's page — open it from Me.",
+        words: "requests offers interested who see manage",
       },
       {
-        q: "I lost my manage link. What now?",
-        a: (
-          <>
-            Open{" "}
-            <Link to="/my-posts" className="link-inline font-semibold text-primary">
-              My posts
-            </Link>{" "}
-            on the phone you posted from. If you were signed in with Telegram, it is there on any phone. If not, the post
-            leaves the board at kick-off by itself.
-          </>
-        ),
-        words: "lost manage link find my posts recover",
-      },
-      {
-        q: "How do I mark my post filled, or delete it?",
-        a: "Open your post's manage page. Tap Mark as filled when you are sorted. Tap Delete post to remove it for good.",
-        words: "filled done delete remove close post",
+        q: "How do I change, fill or delete my post?",
+        a: "Open your post from Me (or tap View post in Telegram). Tap Edit, Mark filled or Delete post. Mark filled and Delete also work from the buttons on the post's Telegram message.",
+        words: "edit change filled done delete remove close post manage",
       },
       {
         q: "When does my post go away?",
-        a: "It leaves the board at kick-off. It is deleted, with any numbers sent to it, two days after the match.",
+        a: "It leaves the board at kick-off. It is deleted, with everyone's offers, two days after the match.",
         words: "expire disappear delete old post when",
       },
     ],
@@ -153,19 +220,23 @@ const GROUPS: { title: string; items: Answer[] }[] = [
     items: [
       {
         q: "Who can see my phone number?",
-        a: "Numbers are never listed on the board. If you pick “message me”, your number is shown only to someone who taps Contact and passes a quick spam check. If you pick “send me their number”, nobody sees yours.",
-        words: "phone number privacy private whatsapp see",
+        a: "Nobody, unless you accept them (or they accept you). Numbers are never on the board. If you shared your number with our bot, only the people you say yes to get it, so they can message you on Telegram.",
+        words: "phone number privacy private see",
+      },
+      {
+        q: "Why does it ask me to share my number?",
+        a: "Only if you have no Telegram username. Without one, the person you accept would have no way to message you. Have a username? Send our bot any message instead.",
+        words: "share number username why contact",
       },
       {
         q: "How do I delete my data?",
         a: (
           <>
-            On a phone without an account, your details are only on that phone — tap <b>Delete profile</b>. If you signed
-            in with Telegram, go to{" "}
-            <Link to="/me" className="link-inline font-semibold text-primary">
+            Go to{" "}
+            <Link to="/me" className={cn(link, "text-primary")}>
               Me
             </Link>{" "}
-            and tap <b>Delete my data</b>.
+            and tap <b>Delete my data</b>. Your account, number, offers and alerts go at once.
           </>
         ),
         words: "delete data privacy remove account",
@@ -188,13 +259,17 @@ export function HelpPage() {
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pt-8 pb-24 md:px-10 md:pt-10">
       <Breadcrumbs items={[{ label: "Help" }]} />
-      <h1 className="on-pitch mt-6 font-display text-7xl leading-[0.86] font-extrabold uppercase">Help</h1>
-      <p className="mt-3 text-[17px] text-muted-foreground">Short answers to common questions. Tap a question to open it.</p>
+      <h1 className="on-pitch mt-6 font-display text-7xl leading-[0.86] uppercase">Help</h1>
+      <p className="mt-3 text-[17px] text-muted-foreground">How it works, step by step, then short answers to common questions.</p>
+
+      <Guide />
+
+      <h2 className="eyebrow mt-12 text-primary">Questions</h2>
 
       <label htmlFor="help-search" className="sr-only">
         Search help
       </label>
-      <div className="relative mt-7">
+      <div className="relative mt-3">
         <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-subtle" />
         <input
           id="help-search"
@@ -228,7 +303,7 @@ export function HelpPage() {
           </section>
         ))}
         {groups.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-line p-8 text-center">
+          <div className="rounded-[20px] border-2 border-dashed border-line p-8 text-center">
             <p className="text-muted-foreground">No answer matches "{query.trim()}".</p>
             <a
               href="https://github.com/TIZadid/khelbinaki/issues"

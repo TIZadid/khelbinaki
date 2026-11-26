@@ -27,9 +27,10 @@ export type ListingCopy = {
   /** Who is being looked for, singular. */
   seeking: string;
   empty: string;
-  /** Row / ticket action for each contact mode. */
-  directAction: string;
-  requestAction: string;
+  /** The player's one action on a post: the host gets it in Telegram. */
+  joinAction: string;
+  /** What happens after "I'm in", in one line. */
+  joinHint: string;
   /** What the price covers. */
   costUnit: string;
   costLabel: string;
@@ -56,9 +57,9 @@ export const LISTINGS: Record<ListingType, ListingCopy> = {
     postCta: "Need a keeper",
     newPath: "/new",
     seeking: "keeper",
-    empty: "No games need a keeper right now. Check back soon, or turn on alerts from your keeper profile.",
-    directAction: "Contact host",
-    requestAction: "I'm interested",
+    empty: "No games need a keeper right now. Turn on alerts and Telegram tells you when one goes up.",
+    joinAction: "I'm in",
+    joinHint: "The host gets your name in Telegram. If they accept, you both get each other's Telegram to sort the rest.",
     costUnit: "per head",
     costLabel: "Cost per head",
     costHint: "What the keeper pays, like everyone else",
@@ -66,7 +67,7 @@ export const LISTINGS: Record<ListingType, ListingCopy> = {
     filledBadge: "Filled",
     foundIt: "Found your keeper?",
     interestedHeading: "Keepers interested",
-    noRequests: "No keepers yet. Share your post in a group to get some.",
+    noRequests: "No keepers yet. You'll get a Telegram message the moment one taps I'm in. Sharing in a group helps.",
     shareLead: "Most keepers come from groups. Post it where your players are.",
     headline: "Keeper needed",
     tone: "board-gk",
@@ -81,8 +82,8 @@ export const LISTINGS: Record<ListingType, ListingCopy> = {
     newPath: "/new/opponent",
     seeking: "opponent",
     empty: "No teams are looking for a match right now. Post yours and be the first one on the board.",
-    directAction: "Contact team",
-    requestAction: "Take them on",
+    joinAction: "We'll play",
+    joinHint: "The team gets your name in Telegram. If they accept, you both get each other's Telegram to sort the rest.",
     costUnit: "per team",
     costLabel: "Cost per team",
     costHint: "Your opponents' share of the turf",
@@ -90,7 +91,7 @@ export const LISTINGS: Record<ListingType, ListingCopy> = {
     filledBadge: "Match on",
     foundIt: "Found your opponent?",
     interestedHeading: "Teams interested",
-    noRequests: "No teams yet. Share your post in a group to find one.",
+    noRequests: "No teams yet. You'll get a Telegram message the moment one taps We'll play. Sharing in a group helps.",
     shareLead: "Most matches come from groups. Post it where the teams are.",
     headline: "Opponent needed",
     tone: "board-opp",

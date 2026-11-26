@@ -14,7 +14,6 @@ function post(over: Partial<PublicPost>): PublicPost {
   team_name: null,
   players_per_side: 5,
     host_name: "Rafi",
-    contact_mode: "direct",
     area: "Mirpur",
     district: "dhaka",
     division: "div-dhaka",
@@ -58,14 +57,14 @@ describe("Feed", () => {
     expect(rowFor("6:00 PM")).toHaveTextContent("Ask");
   });
 
-  it("links each row to its game, with the action the host chose", () => {
-    renderFeed(ready([...POSTS, post({ id: "req", area: "Zindabazar", district: "sylhet", division: "div-sylhet", contact_mode: "requests", start_datetime: "2026-10-02T15:00:00.000Z" })]));
+  it("links each row to its game, with the board's one action", () => {
+    renderFeed(ready([...POSTS, post({ id: "req", area: "Zindabazar", district: "sylhet", division: "div-sylhet", start_datetime: "2026-10-02T15:00:00.000Z" })]));
 
     const soon = rowFor("7:30 PM");
     expect(within(soon).getByRole("link", { name: "Mirpur" })).toHaveAttribute("href", "/p/soon");
-    expect(within(soon).getByRole("link", { name: /contact host/i })).toHaveAttribute("href", "/p/soon");
-    expect(within(rowFor("9:00 PM")).getByRole("link", { name: /i'm interested/i })).toBeInTheDocument();
-    expect(within(rowFor("8:00 PM")).queryByRole("link", { name: /contact host/i })).toBeNull();
+    expect(within(soon).getByRole("link", { name: /i'm in/i })).toHaveAttribute("href", "/p/soon");
+    expect(within(rowFor("9:00 PM")).getByRole("link", { name: /i'm in/i })).toBeInTheDocument();
+    expect(within(rowFor("8:00 PM")).queryByRole("link", { name: /i'm in/i })).toBeNull();
   });
 
   it("shows only its own board's posts", () => {
@@ -79,7 +78,7 @@ describe("Feed", () => {
     const row = rowFor("9:00 PM");
     expect(within(row).getByRole("link", { name: "FC Mirpur" })).toHaveAttribute("href", "/p/opp");
     expect(row).toHaveTextContent("per team");
-    expect(within(row).getByRole("link", { name: /contact team/i })).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: /we'll play/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /need an opponent/i })).toHaveAttribute("href", "/new/opponent");
   });
 

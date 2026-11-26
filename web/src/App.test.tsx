@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
 
@@ -54,10 +54,11 @@ it("shows a 404 page for unknown paths", () => {
   expect(screen.getByRole("heading", { name: /page not found/i })).toBeInTheDocument();
 });
 
-it("routes /keeper to the keeper profile page", () => {
+it("sends the old keeper profile and My posts addresses to Me", async () => {
   window.history.pushState(null, "", "/keeper");
   render(<App />);
-  expect(screen.getByRole("heading", { level: 1, name: /your keeper profile/i })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Me" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/me");
 });
 
 it("links every main place from the header, marking where you are", () => {
@@ -73,13 +74,17 @@ it("links every main place from the header, marking where you are", () => {
   expect(banner.getByRole("link", { name: "Help" })).toHaveAttribute("href", "/help");
 });
 
-it("has a phone tab bar with icon-and-word tabs, lighting the current one", () => {
+it("has a phone tab bar with a big Post button in the middle, lighting where you are", () => {
   window.history.pushState(null, "", "/alerts");
   render(<App />);
   const tabs = screen.getAllByRole("navigation", { name: "Main" }).find((nav) => nav.querySelector("ul.grid")) as HTMLElement;
-  const alerts = within(tabs).getByRole("link", { name: /alerts/i });
-  expect(alerts).toHaveAttribute("aria-current", "page");
-  expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "GK Lagbe", "Opponent", "Alerts", "Me"]);
+  expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "GK Lagbe", "Opponent", "Me"]);
+  // Alerts live under Me on phones.
+  expect(within(tabs).getByRole("link", { name: "Me" })).toHaveAttribute("aria-current", "page");
+  fireEvent.click(within(tabs).getByRole("button", { name: /post/i }));
+  const chooser = within(screen.getByRole("dialog", { name: /what do you need/i }));
+  expect(chooser.getByRole("button", { name: /need a keeper/i })).toBeInTheDocument();
+  expect(chooser.getByRole("button", { name: /need an opponent/i })).toBeInTheDocument();
 });
 
 it("gives each board its own page, with breadcrumbs, search and a page title", async () => {
@@ -105,8 +110,8 @@ it("routes /me to a hub of your things", () => {
   window.history.pushState(null, "", "/me");
   render(<App />);
   expect(screen.getByRole("heading", { level: 1, name: "Me" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /keeper profile/i })).toHaveAttribute("href", "/keeper");
-  expect(screen.getByRole("link", { name: /my posts/i })).toHaveAttribute("href", "/my-posts");
+  expect(screen.getByRole("button", { name: /continue with telegram/i })).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "More" })).getByRole("link", { name: /alerts/i })).toHaveAttribute("href", "/alerts");
 });
 
 it("routes /new to the post form", () => {
@@ -125,10 +130,10 @@ it("routes /new/opponent to the opponent form", () => {
   expect(screen.queryByRole("group", { name: /keepers needed/i })).toBeNull();
 });
 
-it("asks for the manage link when the token is missing", () => {
-  window.history.pushState(null, "", "/p/abc123/manage");
+it("opens the post when an old manage link is used", async () => {
+  window.history.pushState(null, "", "/p/abc123/manage?k=old");
   render(<App />);
-  expect(screen.getByRole("heading", { level: 1, name: /manage link needed/i })).toBeInTheDocument();
+  await waitFor(() => expect(window.location.pathname).toBe("/p/abc123"));
 });
 
 it("routes /cha to the tip page", () => {

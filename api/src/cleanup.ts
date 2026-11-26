@@ -2,8 +2,8 @@
 // needed. Runs hourly from the Cron Trigger in wrangler.jsonc.
 //
 // A post leaves the boards at kick-off (query-time filter). Once its slot ends it
-// is archived; a while later it is deleted for good, with any interest requests
-// (names + WhatsApp numbers) attached to it.
+// is archived; a while later it is deleted for good, with any "I'm in" requests
+// (and old-style interests with numbers) attached to it.
 export const RETENTION = {
   /** Slot length assumed when the host didn't give one. */
   defaultSlotMinutes: 120,
@@ -37,10 +37,11 @@ export async function cleanup(db: D1Database, now: Date): Promise<CleanupResult>
 
   const staleAccounts = `SELECT tg_id FROM accounts WHERE last_seen_at <= datetime(?, '-${RETENTION.accountDays} days')`;
 
-  const [archived, requests, deleted, unclaimed, stopped, , , , , accounts, sessions] = await db.batch([
+  const [archived, interests, requests, deleted, unclaimed, stopped, , , , , , accounts, sessions] = await db.batch([
     db.prepare(`UPDATE posts SET status = 'archived' WHERE status != 'archived' AND ${slotEnd} <= datetime(?)`).bind(at),
     // Requests go first so nothing depends on foreign-key cascades being switched on.
     db.prepare(`DELETE FROM interests WHERE post_id IN (SELECT id FROM posts WHERE ${expired})`).bind(at),
+    db.prepare(`DELETE FROM requests WHERE post_id IN (SELECT id FROM posts WHERE ${expired})`).bind(at),
     db.prepare(`DELETE FROM posts WHERE ${expired}`).bind(at),
     db.prepare(`DELETE FROM telegram_links WHERE chat_id IS NULL AND ${stale}`).bind(at),
     db
@@ -55,6 +56,7 @@ export async function cleanup(db: D1Database, now: Date): Promise<CleanupResult>
       .bind(at),
     // Accounts nobody has used in 6 months go, exactly like "Delete my data".
     db.prepare(`DELETE FROM alerts WHERE channel IN ('telegram', 'telegram_opp') AND address IN (${staleAccounts})`).bind(at),
+    db.prepare(`DELETE FROM requests WHERE tg_id IN (${staleAccounts})`).bind(at),
     db.prepare(`DELETE FROM telegram_links WHERE chat_id IN (${staleAccounts})`).bind(at),
     db.prepare(`UPDATE posts SET owner_tg_id = NULL WHERE owner_tg_id IN (${staleAccounts})`).bind(at),
     db.prepare(`DELETE FROM sessions WHERE tg_id IN (${staleAccounts})`).bind(at),
@@ -65,7 +67,7 @@ export async function cleanup(db: D1Database, now: Date): Promise<CleanupResult>
 
   return {
     archived: archived.meta.changes,
-    requests: requests.meta.changes,
+    requests: interests.meta.changes + requests.meta.changes,
     deleted: deleted.meta.changes,
     telegramLinks: unclaimed.meta.changes + stopped.meta.changes,
     accounts: accounts.meta.changes,

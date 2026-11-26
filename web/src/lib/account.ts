@@ -1,14 +1,21 @@
-import { API_URL } from "./api";
+import { API_URL, type PublicPost } from "./api";
 import { type KeeperProfile, loadKeeperProfile, saveKeeperProfile } from "./keeper";
-import { rememberMyPost } from "./myPosts";
 import { toast } from "./toast";
 
-// Optional "Continue with Telegram" accounts. The browser keeps a session token;
-// the account (name, verified phone, places, note) and owned posts live on the
-// server, so they follow the person to any device.
+// "Continue with Telegram" accounts. Browsing never needs one; posting and "I'm in"
+// do. The browser keeps a session token; the account (name, places, and how people
+// can reach them on Telegram) and its posts live on the server, on any phone.
 
-export type Account = { name: string; phone: string | null; note: string; regions: string[] };
-export type OwnedPost = { id: string; token: string };
+/** `reachable`: a Telegram username or a shared number, so an accepted player or host can message them. */
+export type Account = {
+  name: string;
+  phone: string | null;
+  username: string | null;
+  reachable: boolean;
+  note: string;
+  regions: string[];
+};
+export type OwnedPost = PublicPost & { pending: number };
 
 const SESSION_KEY = "khelbinaki.session.v1";
 const CHANGE_EVENT = "khelbinaki:session";
@@ -62,7 +69,7 @@ export async function startSignIn(turnstileToken: string): Promise<SignInLinks |
 /**
  * Once signed in on the server, bring what this phone already knows along: gaps in
  * the account are filled from the local profile, then the local profile mirrors the
- * account, and the account's posts join My posts here.
+ * account (so "My places" on the boards works).
  */
 async function adopt(session: string, account: Account): Promise<Account> {
   setSessionQuietly(session);
@@ -77,8 +84,6 @@ async function adopt(session: string, account: Account): Promise<Account> {
       })) ?? account;
   }
   mirrorLocally(merged, local);
-  const me = await fetchMe();
-  for (const post of me?.posts ?? []) rememberMyPost(post);
   setSession(session);
   toast(`Signed in as ${merged.name || "you"}`);
   return merged;

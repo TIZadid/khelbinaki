@@ -1,15 +1,12 @@
-import { MessageCircle, Share2 } from "lucide-react";
-import { AnimatePresence } from "motion/react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
-import { Magnetic } from "@/components/motion/Magnetic";
 import { Breadcrumbs } from "@/components/nav/Breadcrumbs";
+import { HostPanel } from "@/components/post/HostPanel";
+import { JoinPanel } from "@/components/post/JoinPanel";
 import { usePostSection } from "@/lib/nav";
-import { ShareButton } from "@/components/ShareButton";
-import { ContactSheet } from "@/components/post/ContactSheet";
-import { InterestForm } from "@/components/post/InterestForm";
+import { useAccount } from "@/hooks/useAccount";
 import { useAsync } from "@/hooks/useAsync";
 import { useNow } from "@/hooks/useNow";
-import { fetchPost, type PublicPost } from "@/lib/api";
+import { type PublicPost, type Viewer, fetchPost, fetchViewer } from "@/lib/api";
 import { districtName } from "@/lib/bd";
 import { RevealWords } from "@/components/motion/RevealWords";
 import { formatLabel, isOpponent, listingOf } from "@/lib/listing";
@@ -48,11 +45,7 @@ export function PostPage({ id, now: fixedNow }: { id: string; now?: Date }) {
       {state.status === "error" && (
         <div role="alert" className="mt-10">
           <p className="text-muted-foreground">Couldn't load this post. Check your connection.</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-4 h-11 rounded-full border border-line px-5 text-sm font-semibold hover:border-board hover:text-board"
-          >
+          <button type="button" onClick={retry} className={cn(btn.outline, "mt-4")}>
             Try again
           </button>
         </div>
@@ -69,13 +62,32 @@ export function PostPage({ id, now: fixedNow }: { id: string; now?: Date }) {
         </div>
       )}
 
-      {state.status === "ready" && state.data && <PostDetail post={state.data} now={now} />}
+      {state.status === "ready" && state.data && <PostDetail post={state.data} now={now} onChange={retry} />}
     </div>
   );
 }
 
-function PostDetail({ post, now }: { post: PublicPost; now: Date }) {
-  const [sheetOpen, setSheetOpen] = useState(false);
+/** Who's looking: the host (manage view), a player who already offered, or anyone. */
+function useViewer(postId: string) {
+  const account = useAccount();
+  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const signedIn = account.status === "ready";
+  useEffect(() => {
+    if (!signedIn) {
+      setViewer({ host: false, request: null });
+      return;
+    }
+    let live = true;
+    fetchViewer(postId).then((result) => live && setViewer(result.ok ? result.data : { host: false, request: null }));
+    return () => {
+      live = false;
+    };
+  }, [postId, signedIn]);
+  return { account, viewer, setViewer };
+}
+
+function PostDetail({ post, now, onChange }: { post: PublicPost; now: Date; onChange: () => void }) {
+  const { account, viewer, setViewer } = useViewer(post.id);
   const copy = listingOf(post);
   const opponent = isOpponent(post);
   const start = new Date(post.start_datetime);
@@ -117,9 +129,6 @@ function PostDetail({ post, now }: { post: PublicPost; now: Date }) {
   const place = (opponent ? [post.area, post.turf_name, districtName(post.district)] : [post.turf_name, districtName(post.district)])
     .filter(Boolean)
     .join(" · ");
-  const contactHint = opponent
-    ? `${post.host_name}'s number stays hidden until you tap Contact team.`
-    : `${post.host_name}'s number stays hidden until you tap Contact host.`;
 
   return (
     <article className={cn("mt-8 md:mt-12", copy.tone)}>
@@ -176,35 +185,11 @@ function PostDetail({ post, now }: { post: PublicPost; now: Date }) {
         </section>
       )}
 
-      {contactable && post.contact_mode === "requests" && <InterestForm post={post} />}
-
-      {contactable && post.contact_mode === "direct" && (
-        <>
-          <p className="mt-8 text-[15px] leading-relaxed text-subtle">{contactHint}</p>
-          {/* Sticky thumb bar on phones, inline row from tablets up. */}
-          <div className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-20 border-t bg-[#0f120d]/95 px-5 pt-3.5 pb-4 backdrop-blur md:static md:mt-6 md:border-0 md:bg-transparent md:p-0">
-            <div className="mx-auto flex max-w-4xl gap-2.5">
-              <Magnetic className="flex flex-1 md:flex-none">
-                <button type="button" onClick={() => setSheetOpen(true)} className={cn(btn.primary, "w-full")}>
-                  <MessageCircle aria-hidden="true" className="size-[18px]" /> {copy.directAction}
-                </button>
-              </Magnetic>
-              <ShareButton post={post} label="Share to a group" className={cn(btn.icon, "size-14 px-0")}>
-                <Share2 aria-hidden="true" className="size-5" />
-              </ShareButton>
-            </div>
-          </div>
-          <AnimatePresence>{sheetOpen && <ContactSheet post={post} onClose={() => setSheetOpen(false)} />}</AnimatePresence>
-        </>
-      )}
-
-      {contactable && post.contact_mode === "requests" && (
-        <ShareButton post={post} label="Share to a group" className="mt-7 border-0 px-0 text-[15px] text-muted-foreground hover:text-foreground">
-          <Share2 aria-hidden="true" className="size-[18px]" /> Share to a group
-        </ShareButton>
-      )}
-
-      {!contactable && (
+      {viewer?.host ? (
+        <HostPanel post={post} onChange={onChange} />
+      ) : contactable ? (
+        viewer && <JoinPanel post={post} account={account} viewer={viewer} onSent={() => setViewer({ host: false, request: "pending" })} />
+      ) : (
         <p role="status" className="mt-10 text-muted-foreground">
           {filled ? copy.filled : "This match has already started."}
         </p>

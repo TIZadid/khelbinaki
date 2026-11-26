@@ -2,16 +2,17 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { ListingType } from "./listing";
 
 // Which main section the visitor is in, so every menu can say "you are here".
-export type Section = "home" | "gk" | "opp" | "alerts" | "me" | "help";
+export type Section = "home" | "gk" | "opp" | "post" | "alerts" | "me" | "help";
 
 export function sectionOfPath(path: string): Section | null {
   if (path === "/") return "home";
-  if (path === "/gk-lagbe" || path === "/new" || path === "/new/keeper") return "gk";
-  if (path === "/opponent-lagbe" || path === "/new/opponent") return "opp";
+  if (path === "/gk-lagbe") return "gk";
+  if (path === "/opponent-lagbe") return "opp";
+  if (path === "/new" || path === "/new/keeper" || path === "/new/opponent") return "post";
   if (path === "/alerts") return "alerts";
-  if (path === "/me" || path === "/keeper" || path === "/my-posts") return "me";
+  if (path === "/me") return "me";
   if (path === "/help") return "help";
-  return null; // a post or manage page: the page says which board (usePostSection)
+  return null; // a post or edit page: the page says which board (usePostSection)
 }
 
 // A post page only knows its board once the post loads; it reports it here.

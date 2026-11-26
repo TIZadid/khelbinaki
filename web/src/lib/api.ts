@@ -1,14 +1,13 @@
+import { authHeaders } from "./account";
 import type { ListingType } from "./listing";
 
 export type PostStatus = "open" | "filled" | "archived";
-export type ContactMode = "direct" | "requests";
 
 export type PublicPost = {
   id: string;
   listing_type: ListingType;
   team_name: string | null;
   players_per_side: number | null;
-  contact_mode: ContactMode;
   host_name: string;
   area: string;
   district: string;
@@ -42,43 +41,26 @@ export async function fetchPost(id: string, signal?: AbortSignal): Promise<Publi
 }
 
 export type ApiFailure = { error: string; fields?: Record<string, string> };
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; failure: ApiFailure };
 
-async function postJson(
-  path: string,
-  body: unknown,
-  headers: Record<string, string> = {},
-): Promise<{ ok: true; data: unknown } | { ok: false; failure: ApiFailure }> {
+/** Every call that needs to know who you are sends the Telegram session. */
+async function send<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
   const res = await fetch(`${API_URL}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify(body),
-  });
+    method,
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => null);
+  if (!res) return { ok: false, failure: { error: "offline" } };
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (res.ok) return { ok: true, data };
+  if (res.ok) return { ok: true, data: data as T };
   return { ok: false, failure: { error: String(data.error ?? "failed"), fields: data.fields as Record<string, string> | undefined } };
 }
 
-/** Direct-contact posts: swap a Turnstile token for the host's phone. */
-export async function revealPhone(id: string, turnstileToken: string) {
-  const result = await postJson(`/posts/${encodeURIComponent(id)}/contact`, { turnstile_token: turnstileToken });
-  return result.ok ? { ok: true as const, phone: String((result.data as { phone: string }).phone) } : result;
-}
-
-/** Requests posts: leave the keeper's details for the host. */
-export async function sendInterest(
-  id: string,
-  interest: { name: string; phone: string; note: string; turnstile_token: string },
-) {
-  const result = await postJson(`/posts/${encodeURIComponent(id)}/interests`, interest);
-  return result.ok ? { ok: true as const } : result;
-}
-
-export type NewPostInput = {
+export type PostInput = {
   listing_type: ListingType;
   team_name?: string;
   players_per_side: number;
   host_name: string;
-  phone: string;
   area: string;
   district: string;
   turf_name?: string;
@@ -87,52 +69,43 @@ export type NewPostInput = {
   cost_per_head?: number;
   slots_needed: number;
   notes?: string;
-  contact_mode: ContactMode;
-  turnstile_token: string;
 };
 
-/** `headers` carries the Telegram session when signed in, so the post belongs to the account. */
-export async function createPost(input: NewPostInput, headers: Record<string, string> = {}) {
-  const result = await postJson("/posts", input, headers);
-  if (!result.ok) return result;
-  const data = result.data as { post: PublicPost; edit_token: string };
-  return { ok: true as const, post: data.post, editToken: data.edit_token };
-}
+/** Needs a signed-in host the bot can reach ("needs_contact" otherwise). */
+export const createPost = (input: PostInput) => send<{ post: PublicPost }>("POST", "/posts", input);
+export const updatePost = (id: string, input: PostInput) => send<{ post: PublicPost }>("PUT", `/posts/${encodeURIComponent(id)}`, input);
+export const setPostStatus = (id: string, status: "open" | "filled") =>
+  send<{ post: PublicPost }>("PATCH", `/posts/${encodeURIComponent(id)}`, { status });
+export const deletePost = (id: string) => send<{ ok: true }>("DELETE", `/posts/${encodeURIComponent(id)}`);
 
-export type Interest = { name: string; phone: string; note: string | null; created_at: string };
+export type RequestStatus = "pending" | "accepted" | "declined";
+export type Viewer = { host: boolean; request: RequestStatus | null };
 
-/** Host-only: the edit token proves ownership. */
-export async function fetchInterests(id: string, editToken: string, signal?: AbortSignal): Promise<Interest[]> {
-  const res = await fetch(`${API_URL}/posts/${encodeURIComponent(id)}/interests`, {
-    headers: { Authorization: `Bearer ${editToken}` },
-    signal,
-  });
-  if (!res.ok) throw new Error(`Interests request failed (${res.status})`);
-  const data = (await res.json()) as { interests: Interest[] };
-  return data.interests;
-}
+/** Is the signed-in person this post's host, and have they already offered? */
+export const fetchViewer = (id: string) => send<Viewer>("GET", `/posts/${encodeURIComponent(id)}/me`);
 
-export async function setPostStatus(id: string, editToken: string, status: "open" | "filled") {
-  const res = await fetch(`${API_URL}/posts/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ edit_token: editToken, status }),
-  });
-  if (!res.ok) throw new Error(`Status update failed (${res.status})`);
-  const data = (await res.json()) as { post: PublicPost };
-  return data.post;
-}
+/** "I'm in": the host gets a Telegram message with Accept / No thanks. */
+export const sendRequest = (id: string, note: string) =>
+  send<{ ok: true }>("POST", `/posts/${encodeURIComponent(id)}/requests`, note.trim() ? { note: note.trim() } : {});
 
-/** Host-only. "gone" when the post was already deleted (by the host or the hourly cleanup). */
-export async function deletePost(id: string, editToken: string): Promise<"deleted" | "gone"> {
-  const res = await fetch(`${API_URL}/posts/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${editToken}` },
-  });
-  if (res.status === 404) return "gone";
-  if (!res.ok) throw new Error(`Delete failed (${res.status})`);
-  return "deleted";
-}
+export type HostRequest = {
+  id: string;
+  name: string;
+  note: string | null;
+  status: RequestStatus;
+  created_at: string;
+  verified: boolean;
+  username: string | null;
+};
+
+export const fetchRequests = (id: string) => send<{ requests: HostRequest[] }>("GET", `/posts/${encodeURIComponent(id)}/requests`);
+export const answerRequest = (requestId: string, accept: boolean) =>
+  send<{ ok: true; changed: boolean }>("POST", `/requests/${encodeURIComponent(requestId)}/${accept ? "accept" : "decline"}`, {});
+
+export type MyAlerts = { on: boolean; regions: string[]; boards: ListingType[] };
+export const fetchMyAlerts = () => send<MyAlerts>("GET", "/me/alerts");
+export const saveMyAlerts = (boards: ListingType[], regions: string[]) => send<MyAlerts>("PUT", "/me/alerts", { boards, regions });
+export const turnOffMyAlerts = () => send<MyAlerts>("DELETE", "/me/alerts");
 
 /** How many keepers get GK Lagbe alerts. */
 export async function fetchStats(signal?: AbortSignal): Promise<{ keepers: number }> {
