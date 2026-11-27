@@ -207,7 +207,7 @@ describe("Telegram linking", () => {
     fetchSpy.mockRestore();
 
     expect(replies[0]).toMatch(/alerts are off/i);
-    expect(replies[1]).toMatch(/watching Dhaka/);
+    expect(replies[1]).toMatch(/on for GK Lagbe, in Dhaka/);
     expect(replies[2]).toMatch(/\/alerts$/);
   });
 

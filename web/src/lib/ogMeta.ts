@@ -1,4 +1,4 @@
-// Facebook, Messenger and WhatsApp show a link's preview card, ignoring any text
+// Facebook, Messenger, WhatsApp and Telegram show a link's preview card, ignoring any text
 // typed with it. These tags make each game's link describe that game.
 export type MetaPost = {
   listing_type?: string;
@@ -41,7 +41,7 @@ export function buildMeta(post: MetaPost, url: string): { title: string; descrip
       format,
       post.cost_per_head != null ? `৳${post.cost_per_head} per team` : "Cost: ask the team",
       post.duration_minutes ? `${post.duration_minutes} min` : "",
-      filled ? "This match is on." : `Tap to take on ${team} on Khelbi Naki.`,
+      filled ? "This match is on." : `Open it and tap We'll play to take on ${team}.`,
     ].filter(Boolean);
     return { title, description: bits.join(" · "), url };
   }
@@ -51,7 +51,7 @@ export function buildMeta(post: MetaPost, url: string): { title: string; descrip
     format,
     post.duration_minutes ? `${post.duration_minutes} min` : "",
     post.slots_needed > 1 ? `${post.slots_needed} keepers needed` : "",
-    filled ? "This game is filled." : "Tap to contact the host on Khelbi Naki.",
+    filled ? "This game is filled." : "Open it and tap I'm in to keep goal.",
   ].filter(Boolean);
   return { title, description: bits.join(" · "), url };
 }

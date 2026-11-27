@@ -17,7 +17,7 @@ describe("buildMeta", () => {
   it("describes the game in the preview card", () => {
     expect(buildMeta(post, URL_)).toEqual({
       title: "Keeper needed · Kings Arena, Mirpur, Dhaka · Thu 1 Oct 7:30 PM",
-      description: "৳150 per head · 60 min · Tap to contact the host on Khelbi Naki.",
+      description: "৳150 per head · 60 min · Open it and tap I'm in to keep goal.",
       url: URL_,
     });
   });

@@ -325,11 +325,11 @@ export function PostChooser({ onClose }: { onClose: () => void }) {
 
 function MobileMenu({ section, onClose }: { section: Section | null; onClose: () => void }) {
   const items: { to: string; label: string; hint: string; section?: Section; tone?: string }[] = [
-    { to: "/", label: "Home", hint: "Start here", section: "home" },
+    { to: "/", label: "Home", hint: "Both boards at a glance", section: "home" },
     ...boards.map((b) => ({ to: b.path, label: b.board, hint: b.tagline, section: (b.tone === "board-gk" ? "gk" : "opp") as Section, tone: b.tone })),
-    { to: "/alerts", label: "Alerts", hint: "Hear about new posts near you", section: "alerts" },
-    { to: "/me", label: "Me", hint: "Your profile, posts and sign-in", section: "me" },
-    { to: "/help", label: "Help", hint: "Answers in plain words", section: "help" },
+    { to: "/alerts", label: "Alerts", hint: "Get new posts near you in Telegram", section: "alerts" },
+    { to: "/me", label: "Me", hint: "Your sign-in and your posts", section: "me" },
+    { to: "/help", label: "Help", hint: "How it works, step by step", section: "help" },
   ];
   return (
     <motion.div
@@ -419,7 +419,7 @@ function Footer() {
       heading: "More",
       links: [
         { to: "/alerts", label: "Alerts" },
-        { to: "/me", label: "Me: profile & posts" },
+        { to: "/me", label: "Me: your posts" },
         { to: "/help", label: "Help" },
         { to: "/cha", label: "Buy me a cha" },
         { to: "https://github.com/TIZadid/khelbinaki/issues", label: "Suggest a feature", external: true },

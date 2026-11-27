@@ -318,7 +318,7 @@ export function NewPostPage({ type = "gk_needed", editing }: { type?: ListingTyp
                     inputMode="numeric"
                     value={values.cost}
                     onChange={(e) => set({ cost: e.target.value })}
-                    placeholder="Leave blank to ask"
+                    placeholder="Not sure? Leave it empty"
                     className={field}
                     aria-invalid={errors.cost ? true : undefined}
                   />

@@ -111,7 +111,7 @@ function PostDetail({ post, now, onChange }: { post: PublicPost; now: Date; onCh
     <span className={cn("font-display text-[34px] leading-none font-bold", lime && "text-board")}>{value}</span>
   );
   const facts: [string, ReactNode][] = [
-    [copy.costLabel, post.cost_per_head != null ? big(`৳${post.cost_per_head}`, true) : opponent ? "Ask the team" : "Ask host"],
+    [copy.costLabel, post.cost_per_head != null ? big(`৳${post.cost_per_head}`, true) : opponent ? "Ask the team" : "Ask the host"],
     ["Format", format ? big(format) : "Ask"],
     opponent
       ? ["Length", post.duration_minutes ? big(`${post.duration_minutes} min`) : "Ask"]

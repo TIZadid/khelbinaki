@@ -76,7 +76,7 @@ export function HomePage() {
               <RevealWords text="soon." inView delay={0.1} className="block" wordClassName="text-board" />
             </h2>
             <p className="mt-5 max-w-md text-[17px] leading-relaxed text-muted-foreground">
-              The soonest open post on either board. Seats like this go fast — if it suits you, get in touch now.
+              The soonest open post on either board. Spots like this go fast — if it suits you, tap the button now.
             </p>
           </div>
           <FadeUp>

@@ -1,7 +1,7 @@
 import { regionName } from "../lib/bd";
 import { randomId } from "../lib/random";
 import { claimLinkCode, createOtp, ensureAccount, saveVerifiedPhone } from "../auth/accounts";
-import { type AlertChannel, type Board, type BotKey, alertRegions, claimTelegramCode, deleteAlert, saveAlert } from "./repo";
+import { type AlertChannel, type Board, type BotKey, claimTelegramCode, deleteAlert, saveAlert } from "./repo";
 
 /** One Telegram bot per board: @gklagbebot for GK Lagbe, @opponentlagbebot for Opponent Lagbe. */
 export type Bot = {
@@ -67,23 +67,30 @@ export async function replyTo(db: D1Database, bot: Bot, chat: string, text: stri
       `Change your places on the Alerts page and I'll follow along: ${page}\nSend /stop to turn alerts off.`
     );
   }
+  // A person has one alert, on whichever of our bots they use; these commands work from either.
+  const mine = await db
+    .prepare("SELECT channel, regions, boards FROM alerts WHERE channel IN ('telegram', 'telegram_opp') AND address = ? LIMIT 1")
+    .bind(chat)
+    .first<{ channel: AlertChannel; regions: string; boards: string }>();
   if (/^\/status/.test(text)) {
-    const regions = await alertRegions(db, bot.channel, chat);
-    return regions === null
-      ? `${bot.name} alerts are off for this chat. Turn them on from ${page}`
-      : `I'm watching ${placesText(regions)} — you'll hear when ${bot.what}. /stop turns this off.`;
+    if (!mine) return `Your alerts are off. Turn them on here: ${page}`;
+    const boards = mine.boards.split(",").map((b) => (b === "opponent_needed" ? "Opponent Lagbe" : "GK Lagbe")).join(" and ");
+    return `Alerts are on for ${boards}, in ${placesText(mine.regions)}. Change them: ${page}\nSend /stop to turn them off.`;
   }
   if (/^\/places/.test(text)) {
-    return `Open the Alerts page, change your places, and these alerts update too: ${page}`;
+    return `Change your boards and places on the Alerts page: ${page}`;
   }
   if (/^\/stop/.test(text)) {
-    await deleteAlert(db, bot.channel, chat);
-    return `Stopped. You won't get any more ${bot.name} alerts. Turn them back on any time from ${page}`;
+    if (mine) await deleteAlert(db, mine.channel, chat);
+    return `Alerts off. You won't get new-post messages any more. Turn them back on any time: ${page}`;
   }
   return (
-    `I send ${bot.name} alerts: a message whenever ${bot.what}.\n\n` +
-    "/status — which places I'm watching\n/places — how to change them\n/stop — no more alerts\n/login — a code to sign in on the site\n/number — share your number so people you accept can reach you\n\n" +
-    `To start, tap Connect Telegram on ${page}`
+    "Hi! I'm the Khelbi Naki bot. Here's what I do:\n\n" +
+    "• When someone taps I'm in on your post, I message you here with Accept and No thanks.\n" +
+    "• When you're accepted (or you accept someone), I give you each other's Telegram.\n" +
+    "• With alerts on, I tell you when a new post goes up near you.\n\n" +
+    `Start on the site: ${siteUrl}\n\n` +
+    "/status — your alerts\n/stop — turn alerts off\n/login — a code to sign in on another device\n/number — share your number so people you accept can message you"
   );
 }
 
@@ -136,12 +143,16 @@ export async function authReply(
     // The account exists before the code counts as claimed, so the site's next poll finds it.
     await ensureAccount(db, tgId, telegramName);
     if (!(await claimLinkCode(db, login[1], tgId))) {
-      return { text: `That sign-in link has expired or was already used. Tap Continue with Telegram again on ${siteUrl}/keeper` };
+      return { text: `That sign-in link has expired or was already used. Tap Continue with Telegram again on ${siteUrl}/me` };
+    }
+    // With a Telegram username people can already reach them; without one, the number is how.
+    if (message.from?.username) {
+      return { text: "Signed in on Khelbi Naki ✅ Go back to the site — it's already updated." };
     }
     return {
       text:
         "Signed in on Khelbi Naki ✅ Go back to the site — it's already updated.\n\n" +
-        "Want hosts to see a verified number? Tap Share my number below (optional).",
+        "One more step: you have no Telegram username, so tap Share my number below. Only people you accept (or who accept you) get it, so they can message you.",
       markup: SHARE_NUMBER,
     };
   }
