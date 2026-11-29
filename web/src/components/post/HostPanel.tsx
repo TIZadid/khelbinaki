@@ -2,6 +2,7 @@ import { BadgeCheck, Check, Pencil, RotateCcw, Share2, Trash2 } from "lucide-rea
 import { useCallback, useEffect, useState } from "react";
 import { ShareButton } from "@/components/ShareButton";
 import { type HostRequest, type PublicPost, answerRequest, deletePost, fetchRequests, setPostStatus } from "@/lib/api";
+import { GAME_ON_URL } from "@/lib/gameOn";
 import { listingOf } from "@/lib/listing";
 import { Link, navigate } from "@/lib/router";
 import { toast } from "@/lib/toast";
@@ -63,6 +64,15 @@ export function HostPanel({ post, onChange }: { post: PublicPost; onChange: () =
             ? "It shows as sorted on the board. Reopen it if plans change."
             : "You get a Telegram message each time someone offers. Accept them there or right here."}
         </p>
+        {filled && (
+          <p className="mt-2 text-[15px] text-muted-foreground">
+            Got everyone?{" "}
+            <a href={GAME_ON_URL} target="_blank" rel="noopener noreferrer" className="link-inline font-semibold text-board">
+              Split them into two fair teams with Game On
+            </a>
+            .
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" disabled={busy} onClick={toggleFilled} className={cn(btn.primary, "h-12 text-base disabled:opacity-60")}>
             {filled ? <RotateCcw aria-hidden="true" className="size-4" /> : <Check aria-hidden="true" className="size-4" />}

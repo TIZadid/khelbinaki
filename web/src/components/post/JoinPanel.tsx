@@ -6,6 +6,7 @@ import { Sheet } from "@/components/Sheet";
 import { ShareButton } from "@/components/ShareButton";
 import type { AccountState } from "@/hooks/useAccount";
 import { type PublicPost, type Viewer, sendRequest } from "@/lib/api";
+import { GAME_ON_URL } from "@/lib/gameOn";
 import { listingOf } from "@/lib/listing";
 import { toast } from "@/lib/toast";
 import { btn } from "@/lib/ui";
@@ -60,6 +61,15 @@ export function JoinPanel({
         <div>
           <h2 className="font-display text-[28px] leading-none uppercase">{s.title}</h2>
           <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{s.body}</p>
+          {viewer.request === "accepted" && (
+            <p className="mt-2 text-[15px] text-muted-foreground">
+              Picking sides on the day?{" "}
+              <a href={GAME_ON_URL} target="_blank" rel="noopener noreferrer" className="link-inline font-semibold text-board">
+                Game On splits players into fair teams
+              </a>
+              .
+            </p>
+          )}
         </div>
       </section>
     );

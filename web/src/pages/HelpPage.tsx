@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { Breadcrumbs } from "@/components/nav/Breadcrumbs";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { GAME_ON_URL } from "@/lib/gameOn";
 import { LISTINGS } from "@/lib/listing";
 import { Link } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -207,6 +208,19 @@ const GROUPS: { title: string; items: Answer[] }[] = [
         q: "How do I change, fill or delete my post?",
         a: "Open your post from Me (or tap View post in Telegram). Tap Edit, Mark filled or Delete post. Mark filled and Delete also work from the buttons on the post's Telegram message.",
         words: "edit change filled done delete remove close post manage",
+      },
+      {
+        q: "How do I split my players into two fair teams?",
+        a: (
+          <>
+            Use{" "}
+            <a href={GAME_ON_URL} target="_blank" rel="noopener noreferrer" className={cn(link, "text-primary")}>
+              Game On
+            </a>
+            , our free team splitter. Add your players and their ratings, and it makes two balanced teams.
+          </>
+        ),
+        words: "split teams balance fair game on players sides",
       },
       {
         q: "When does my post go away?",

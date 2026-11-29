@@ -14,6 +14,7 @@ import { Magnetic } from "@/components/motion/Magnetic";
 import { ScrollProgress } from "@/components/motion/ScrollProgress";
 import { Toaster } from "@/components/nav/Toaster";
 import { Sheet } from "@/components/Sheet";
+import { GAME_ON_URL } from "@/lib/gameOn";
 import { LISTINGS } from "@/lib/listing";
 import { type Section, useSection } from "@/lib/nav";
 import { Link, navigate, usePath } from "@/lib/router";
@@ -385,6 +386,18 @@ function MobileMenu({ section, onClose }: { section: Section | null; onClose: ()
           transition={{ duration: 0.5, delay: 0.4, ease: EASE }}
           className="flex flex-col gap-2.5"
         >
+          <a
+            href={GAME_ON_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mb-2 flex items-center justify-between gap-4 rounded-[16px] border-2 border-line p-4 hover:border-primary"
+          >
+            <span>
+              <span className="block font-display text-xl leading-none uppercase">Game On</span>
+              <span className="mt-1 block text-sm text-muted-foreground">Split your players into two fair teams</span>
+            </span>
+            <ArrowUpRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
+          </a>
           {boards.map((b) => (
             <Link
               key={b.newPath}
@@ -421,6 +434,7 @@ function Footer() {
         { to: "/alerts", label: "Alerts" },
         { to: "/me", label: "Me: your posts" },
         { to: "/help", label: "Help" },
+        { to: GAME_ON_URL, label: "Game On: split teams", external: true },
         { to: "/cha", label: "Buy me a cha" },
         { to: "https://github.com/TIZadid/khelbinaki/issues", label: "Suggest a feature", external: true },
       ],
