@@ -217,6 +217,15 @@
   border-color: color-mix(in srgb, var(--board) 70%, var(--ink));
 }
 
+/* Game On, the sister app, in its own colours (from ef_football/public/css/style.css):
+   lemon chiffon, rosewood and its orange wiggle. Only its card uses these. */
+.gameon {
+  --gameon-paper: #fff8ca;
+  --gameon-rose: #8a1517;
+  --gameon-ink: #161412;
+  --gameon-wiggle: #ee5a1e;
+}
+
 /* A strip of tape holding a paper card on (decoration only). */
 .tape {
   position: relative;

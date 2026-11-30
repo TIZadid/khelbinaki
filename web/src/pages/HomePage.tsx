@@ -2,6 +2,7 @@ import { ArrowRight, Plus } from "lucide-react";
 import { type MotionValue, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { Feed } from "@/components/feed/Feed";
+import { GameOnCard } from "@/components/GameOnCard";
 import { HeroBall } from "@/components/hero/HeroBall";
 import { CountUp } from "@/components/motion/CountUp";
 import { FadeUp } from "@/components/motion/FadeUp";
@@ -87,6 +88,10 @@ export function HomePage() {
 
       <Feed type="gk_needed" index="01" mode="preview" state={state} retry={retry} now={now} />
       <Feed type="opponent_needed" index="02" mode="preview" state={state} retry={retry} now={now} />
+
+      <div className="page-x pb-4">
+        <GameOnCard />
+      </div>
 
       <HowItWorks />
     </>

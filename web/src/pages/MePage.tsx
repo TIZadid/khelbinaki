@@ -1,6 +1,7 @@
 import { Bell, ChevronRight, HelpCircle, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { TelegramAccount } from "@/components/account/TelegramAccount";
+import { GameOnCard } from "@/components/GameOnCard";
 import { Breadcrumbs } from "@/components/nav/Breadcrumbs";
 import { useAccount } from "@/hooks/useAccount";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -65,6 +66,7 @@ export function MePage() {
           />
           <Row to="/help" icon={<HelpCircle className="size-6" />} title="Help" detail="How it works, step by step" />
         </ul>
+        <GameOnCard className="mt-6" />
       </section>
     </div>
   );
