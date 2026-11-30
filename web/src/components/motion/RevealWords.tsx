@@ -1,9 +1,11 @@
-import { motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { motion, useInView, useReducedMotion } from "motion/react";
+import { useRef, useState } from "react";
 
 /**
  * Headline words rising into place from behind a mask, one after another.
  * `inView` waits until the words scroll onto the screen instead of playing on load.
+ * The whole line is watched, not each word: a word hidden below its own mask never
+ * counts as "on screen", so short words like "it" used to stay hidden.
  *
  * The mask (overflow: hidden) only exists while the words rise: once they land it
  * lifts, so glows, text shadows and descenders are never cropped by its box.
@@ -24,9 +26,12 @@ export function RevealWords({
   const reduce = useReducedMotion();
   const words = text.split(" ");
   const [landed, setLanded] = useState(Boolean(reduce));
+  const line = useRef<HTMLSpanElement>(null);
+  const seen = useInView(line, { once: true, margin: "-10% 0px" });
+  const go = !inView || seen;
 
   return (
-    <span className={className}>
+    <span ref={line} className={className}>
       {/* Screen readers get the plain sentence; the animated words are decoration. */}
       <span className="sr-only">{text}</span>
       <span aria-hidden="true">
@@ -43,9 +48,7 @@ export function RevealWords({
               <motion.span
                 className={`inline-block whitespace-pre ${wordClassName ?? ""}`}
                 initial={reduce ? false : { y: "110%", rotate: 4 }}
-                {...(inView
-                  ? { whileInView: { y: 0, rotate: 0 }, viewport: { once: true, margin: "-10% 0px" } }
-                  : { animate: { y: 0, rotate: 0 } })}
+                animate={go ? { y: 0, rotate: 0 } : undefined}
                 transition={transition}
                 onAnimationComplete={last ? () => setLanded(true) : undefined}
               >
