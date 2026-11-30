@@ -229,11 +229,11 @@ or host view with requests, Mark filled, Edit, Delete), `/p/:id/edit`, `/new`,
 `/new/opponent`, `/cha`. `/keeper` and `/my-posts` redirect to `/me`; old
 `/p/:id/manage` links open the post. Every inner page has
 `<Breadcrumbs>` and `usePageTitle`. Navigation marks the current section with
-`aria-current="page"` via `useSection` (post/manage pages report their board with
-`usePostSection`): desktop header underline, phone bottom tab bar (Home, GK Lagbe,
+`aria-current="page"` via `useSection` (post/edit pages report their board with
+`usePostSection`): desktop header (GK Lagbe, Opponent Lagbe, Help, Me, Game On ↗ + one Post button that asks which board) with an underline, phone bottom tab bar (Home, GK Lagbe,
 **Post** (centre, asks which board), Opponent, Me — icon + word; Alerts and Help light
 up Me; `--tabbar-h` keeps fixed things above it).
-Confirm actions with `toast()`. **Phone first**: most visitors are on phones —
+The ☰ menu is one list (Home, boards, Me, Alerts, Help, Game On); the footer is one short link list. Game On (`web/src/lib/gameOn.ts`, the owner's team splitter) is linked from the header, menu, footer, Help, Home/Me (`GameOnCard`, in Game On's own colours) and sorted posts. Confirm actions with `toast()`. **Phone first**: most visitors are on phones —
 check every change at 390px wide; the key action must be on the first screen;
 chips scroll sideways; the tab bar's Post button is how phones post; nothing fixed may
 cover the tab bar (use `--tabbar-h`). **Never crop effects**: masks and

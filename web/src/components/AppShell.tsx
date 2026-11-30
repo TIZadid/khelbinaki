@@ -3,14 +3,12 @@ import {
   AnimatePresence,
   MotionConfig,
   motion,
-  useInView,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
 } from "motion/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Brand } from "@/components/Brand";
-import { Magnetic } from "@/components/motion/Magnetic";
 import { ScrollProgress } from "@/components/motion/ScrollProgress";
 import { Toaster } from "@/components/nav/Toaster";
 import { Sheet } from "@/components/Sheet";
@@ -25,8 +23,8 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 const boards = [LISTINGS.gk_needed, LISTINGS.opponent_needed];
 
-// The main places (desktop header), in the order people reach for them. Each has a
-// colour scope so "you are here" shows in that section's colour.
+// The main places, in the order people reach for them. Each has a colour scope so
+// "you are here" shows in that section's colour.
 const PLACES: { section: Section; to: string; label: string; short: string; icon: typeof House; tone: string }[] = [
   { section: "home", to: "/", label: "Home", short: "Home", icon: House, tone: "board-site" },
   { section: "gk", to: LISTINGS.gk_needed.path, label: LISTINGS.gk_needed.board, short: LISTINGS.gk_needed.short, icon: Hand, tone: LISTINGS.gk_needed.tone },
@@ -47,6 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const section = useSection(path);
   const reduce = useReducedMotion();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [farDown, setFarDown] = useState(false);
@@ -102,53 +101,50 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Brand className="font-logo text-[22px] uppercase md:text-[26px]" />
 
             <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-              {[...PLACES.slice(1), { section: "help" as Section, to: "/help", label: "Help", short: "Help", icon: HelpCircle, tone: "board-site" }].map(
-                (place) => {
-                  const active = section === place.section;
-                  return (
-                    <Link
-                      key={place.to}
-                      to={place.to}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        place.tone,
-                        "relative rounded-full px-3.5 py-2 font-display text-[16px] tracking-[0.05em] uppercase transition-colors duration-150",
-                        active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="nav-here"
-                          className="absolute inset-x-3.5 -bottom-0.5 h-[3px] rounded-full bg-board"
-                          transition={{ type: "spring", stiffness: 480, damping: 36 }}
-                        />
-                      )}
-                      {place.label}
-                    </Link>
-                  );
-                },
-              )}
+              {HEADER_LINKS.map((place) => {
+                const active = section === place.section;
+                return (
+                  <Link
+                    key={place.to}
+                    to={place.to}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      place.tone,
+                      "relative rounded-full px-3.5 py-2 font-display text-[16px] tracking-[0.05em] uppercase transition-colors duration-150",
+                      active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="nav-here"
+                        className="absolute inset-x-3.5 -bottom-0.5 h-[3px] rounded-full bg-board"
+                        transition={{ type: "spring", stiffness: 480, damping: 36 }}
+                      />
+                    )}
+                    {place.label}
+                  </Link>
+                );
+              })}
+              <a
+                href={GAME_ON_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="gameon inline-flex items-center gap-1 rounded-full px-3.5 py-2 font-display text-[16px] tracking-[0.05em] text-muted-foreground uppercase transition-colors hover:text-[var(--gameon-paper)]"
+              >
+                Game On <ArrowUpRight aria-hidden="true" className="size-4" />
+              </a>
             </nav>
 
             <div className="flex items-center gap-2.5">
-              <div className="hidden items-center gap-2.5 md:flex">
-                <Magnetic>
-                  <Link
-                    to={LISTINGS.gk_needed.newPath}
-                    className="board-gk press inline-flex h-11 items-center rounded-[12px] border-2 border-board px-5 font-display text-[15px] tracking-[0.05em] text-board uppercase hover:bg-board hover:text-board-foreground hover:shadow-[3px_3px_0_var(--paper)] active:shadow-none"
-                  >
-                    {LISTINGS.gk_needed.postCta}
-                  </Link>
-                </Magnetic>
-                <Magnetic>
-                  <Link
-                    to={LISTINGS.opponent_needed.newPath}
-                    className="board-opp press inline-flex h-11 items-center rounded-[12px] border-2 border-board px-5 font-display text-[15px] tracking-[0.05em] text-board uppercase hover:bg-board hover:text-board-foreground hover:shadow-[3px_3px_0_var(--paper)] active:shadow-none"
-                  >
-                    {LISTINGS.opponent_needed.postCta}
-                  </Link>
-                </Magnetic>
-              </div>
+              {/* One Post button: like the phone's, it asks which board first. */}
+              <button
+                type="button"
+                onClick={() => setChoosing(true)}
+                aria-haspopup="dialog"
+                className="press sticker [--sticker:var(--btn-shadow)] hidden h-11 items-center gap-1.5 rounded-[12px] bg-primary px-5 font-display text-[16px] tracking-[0.05em] text-primary-foreground uppercase md:inline-flex"
+              >
+                <Plus aria-hidden="true" className="size-4" strokeWidth={2.8} /> Post
+              </button>
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
@@ -166,6 +162,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <AnimatePresence>
           {menuOpen && <MobileMenu section={section} onClose={() => setMenuOpen(false)} />}
         </AnimatePresence>
+        <AnimatePresence>{choosing && <PostChooser onClose={() => setChoosing(false)} />}</AnimatePresence>
 
         <motion.main
           key={path}
@@ -221,6 +218,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     </MotionConfig>
   );
 }
+
+// Computer header: the two boards, Help and Me (Alerts live under Me), then Game On.
+const HELP = { section: "help" as Section, to: "/help", label: "Help", short: "Help", icon: HelpCircle, tone: "board-site" };
+const HEADER_LINKS = [PLACES[1], PLACES[2], HELP, PLACES[4]];
 
 // Phones: Home and the two boards on the left and right, Me at the end, and the one
 // thing everybody comes to do — post — as the big button in the middle.
@@ -324,13 +325,15 @@ export function PostChooser({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The menu behind the ☰ button: every place in one list, Game On last. */
 function MobileMenu({ section, onClose }: { section: Section | null; onClose: () => void }) {
-  const items: { to: string; label: string; hint: string; section?: Section; tone?: string }[] = [
+  const items: { to: string; label: string; hint: string; section?: Section; tone?: string; external?: boolean }[] = [
     { to: "/", label: "Home", hint: "Both boards at a glance", section: "home" },
     ...boards.map((b) => ({ to: b.path, label: b.board, hint: b.tagline, section: (b.tone === "board-gk" ? "gk" : "opp") as Section, tone: b.tone })),
-    { to: "/alerts", label: "Alerts", hint: "Get new posts near you in Telegram", section: "alerts" },
     { to: "/me", label: "Me", hint: "Your sign-in and your posts", section: "me" },
+    { to: "/alerts", label: "Alerts", hint: "Get new posts near you in Telegram", section: "alerts" },
     { to: "/help", label: "Help", hint: "How it works, step by step", section: "help" },
+    { to: GAME_ON_URL, label: "Game On", hint: "Split your players into two fair teams", tone: "gameon", external: true },
   ];
   return (
     <motion.div
@@ -345,157 +348,98 @@ function MobileMenu({ section, onClose }: { section: Section | null; onClose: ()
       transition={{ duration: 0.55, ease: EASE }}
       className="fixed inset-0 z-30 overflow-y-auto bg-background pt-17 lg:hidden"
     >
-      <nav aria-label="Menu" className="page-x flex min-h-full flex-col justify-between gap-10 pt-6 pb-[calc(var(--tabbar-h)+2rem)]">
+      <nav aria-label="Menu" className="page-x pt-4 pb-[calc(var(--tabbar-h)+2rem)]">
         <ul className="flex flex-col">
           {items.map((item, i) => {
-            const active = item.section === section;
+            const active = item.section !== undefined && item.section === section;
+            const body = (
+              <>
+                <span>
+                  <span
+                    className={cn(
+                      "flex items-center gap-3 font-display text-[34px] leading-none uppercase transition-colors",
+                      item.external ? "group-hover:text-[var(--gameon-paper)]" : "group-hover:text-board",
+                      active && "text-board",
+                    )}
+                  >
+                    {item.label}
+                    {active && (
+                      <span className="-rotate-3 rounded-full bg-board px-2.5 py-0.5 font-mono text-[11px] tracking-[0.1em] text-board-foreground">
+                        YOU'RE HERE
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-sm text-muted-foreground">{item.hint}</span>
+                </span>
+                <ArrowUpRight aria-hidden="true" className="size-5 shrink-0 text-subtle transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" />
+              </>
+            );
             return (
               <motion.li
                 key={item.to}
-                initial={{ y: 40, opacity: 0 }}
+                initial={{ y: 30, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.5, delay: 0.1 + i * 0.05, ease: EASE }}
+                transition={{ duration: 0.45, delay: 0.08 + i * 0.04, ease: EASE }}
                 className={cn("border-b", item.tone ?? "board-site")}
               >
-                <Link to={item.to} onClick={onClose} aria-current={active ? "page" : undefined} className="group flex items-end justify-between gap-4 py-4">
-                  <span>
-                    <span
-                      className={cn(
-                        "flex items-center gap-3 font-display text-[44px] leading-none font-extrabold uppercase transition-colors group-hover:text-board",
-                        active && "text-board",
-                      )}
-                    >
-                      {item.label}
-                      {active && (
-                        <span className="-rotate-3 rounded-full bg-board px-2.5 py-0.5 font-mono text-[11px] tracking-[0.1em] text-board-foreground">
-                          YOU'RE HERE
-                        </span>
-                      )}
-                    </span>
-                    <span className="mt-1.5 block text-sm text-muted-foreground">{item.hint}</span>
-                  </span>
-                  <ArrowUpRight aria-hidden="true" className="size-6 shrink-0 text-subtle transition-transform group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-board" />
-                </Link>
+                {item.external ? (
+                  <a href={item.to} target="_blank" rel="noopener noreferrer" onClick={onClose} className="group flex items-end justify-between gap-4 py-3.5">
+                    {body}
+                  </a>
+                ) : (
+                  <Link to={item.to} onClick={onClose} aria-current={active ? "page" : undefined} className="group flex items-end justify-between gap-4 py-3.5">
+                    {body}
+                  </Link>
+                )}
               </motion.li>
             );
           })}
         </ul>
-        <motion.div
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.4, ease: EASE }}
-          className="flex flex-col gap-2.5"
-        >
-          <a
-            href={GAME_ON_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mb-2 flex items-center justify-between gap-4 rounded-[16px] border-2 border-line p-4 hover:border-primary"
-          >
-            <span>
-              <span className="block font-display text-xl leading-none uppercase">Game On</span>
-              <span className="mt-1 block text-sm text-muted-foreground">Split your players into two fair teams</span>
-            </span>
-            <ArrowUpRight aria-hidden="true" className="size-5 shrink-0 text-subtle" />
-          </a>
-          {boards.map((b) => (
-            <Link
-              key={b.newPath}
-              to={b.newPath}
-              onClick={onClose}
-              className={cn(b.tone, "press sticker [--sticker:var(--btn-shadow)] inline-flex h-14 items-center justify-center rounded-[14px] bg-board font-display text-[19px] tracking-[0.04em] text-board-foreground uppercase")}
-            >
-              {b.postCta}
-            </Link>
-          ))}
-        </motion.div>
       </nav>
     </motion.div>
   );
 }
 
+/** Short on purpose: who we are, every place in one list, one closing line. */
 function Footer() {
-  const reduce = useReducedMotion();
-  const wordmark = useRef<HTMLDivElement>(null);
-  const filled = useInView(wordmark, { amount: 0.3 });
-
-  const columns: { heading: string; links: { to: string; label: string; external?: boolean }[] }[] = [
-    {
-      heading: "Boards",
-      links: boards.map((b) => ({ to: b.path, label: b.board })),
-    },
-    {
-      heading: "Post",
-      links: boards.map((b) => ({ to: b.newPath, label: b.postCta })),
-    },
-    {
-      heading: "More",
-      links: [
-        { to: "/alerts", label: "Alerts" },
-        { to: "/me", label: "Me: your posts" },
-        { to: "/help", label: "Help" },
-        { to: GAME_ON_URL, label: "Game On: split teams", external: true },
-        { to: "/cha", label: "Buy me a cha" },
-        { to: "https://github.com/TIZadid/khelbinaki/issues", label: "Suggest a feature", external: true },
-      ],
-    },
+  const links: { to: string; label: string; external?: boolean }[] = [
+    ...boards.map((b) => ({ to: b.path, label: b.board })),
+    { to: "/alerts", label: "Alerts" },
+    { to: "/help", label: "Help" },
+    { to: GAME_ON_URL, label: "Game On ↗", external: true },
+    { to: "/cha", label: "Buy me a cha" },
+    { to: "https://github.com/TIZadid/khelbinaki/issues", label: "Suggest a feature ↗", external: true },
   ];
+  const linkClass = "link-draw inline-flex min-h-10 items-center text-[15px] text-foreground/90 hover:text-primary";
 
   return (
-    <footer className="overflow-hidden border-t">
-      <div className="page-x grid gap-10 pt-14 pb-8 md:grid-cols-[1.4fr_repeat(3,1fr)] md:pt-20">
+    <footer className="border-t">
+      <div className="page-x flex flex-col gap-6 pt-12 pb-8 md:flex-row md:items-start md:justify-between md:pt-16">
         <div>
-          <Brand className="font-logo text-[26px] uppercase" />
-          <p className="mt-3 max-w-72 text-[15px] leading-relaxed text-muted-foreground">
-            The free board for underground futsal across Bangladesh. No fees, no ads.
+          <Brand className="font-logo text-[24px] uppercase" />
+          <p className="mt-2 max-w-72 text-[15px] leading-relaxed text-muted-foreground">
+            The free futsal board for Bangladesh. No fees, no ads.
           </p>
         </div>
-        {columns.map((column) => (
-          <div key={column.heading}>
-            <h2 className="font-display text-lg font-bold tracking-[0.08em] text-primary uppercase">{column.heading}</h2>
-            <ul className="mt-4 flex flex-col gap-1 text-[15px]">
-              {column.links.map((link) => (
-                <li key={link.label}>
-                  {link.external ? (
-                    <a href={link.to} target="_blank" rel="noopener noreferrer" className="link-draw inline-flex min-h-9 items-center text-foreground/90 hover:text-primary">
-                      {link.label}
-                    </a>
-                  ) : (
-                    <Link to={link.to} className="link-draw inline-flex min-h-9 items-center text-foreground/90 hover:text-primary">
-                      {link.label}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <nav aria-label="Footer">
+          <ul className="grid grid-cols-2 gap-x-8 sm:grid-cols-3 md:max-w-md">
+            {links.map((link) => (
+              <li key={link.label}>
+                {link.external ? (
+                  <a href={link.to} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                    {link.label}
+                  </a>
+                ) : (
+                  <Link to={link.to} className={linkClass}>
+                    {link.label}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
-
-      {/* Watch the wrapper, not the clipped text: a fully clipped element never counts as visible. */}
-      <div ref={wordmark} aria-hidden="true" className="relative page-x pb-3 select-none">
-        <p
-          className="text-outline font-logo text-[13vw] leading-[1] whitespace-nowrap uppercase xl:text-[8rem]"
-          style={{ "--outline": "var(--line)" } as React.CSSProperties}
-        >
-          Khelbi Naki?
-        </p>
-        {/* The giant wordmark fills with lime, left to right, each time it comes into view. */}
-        <p
-          style={{
-            clipPath: reduce || filled ? "inset(0 0 0 0)" : "inset(0 100% 0 0)",
-            transition: reduce ? undefined : "clip-path 1.4s cubic-bezier(0.76, 0, 0.24, 1)",
-          }}
-          className="pop-text [--pop-color:var(--brand-shadow)] absolute inset-y-0 left-5 font-logo text-[13vw] leading-[1] whitespace-nowrap text-primary uppercase md:left-10 xl:text-[8rem]"
-        >
-          Khelbi Naki?
-        </p>
-      </div>
-
-      <div className="page-x flex flex-col gap-1 border-t py-6 text-[13px] text-muted-foreground sm:flex-row sm:justify-between">
-        <span>Free forever. Made for futsal across Bangladesh.</span>
-        <span>Players and hosts meet on Telegram. Numbers are never listed on the board.</span>
-      </div>
+      <p className="page-x border-t py-5 text-[13px] text-muted-foreground">Free forever. Made for futsal across Bangladesh.</p>
     </footer>
   );
 }

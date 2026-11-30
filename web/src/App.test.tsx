@@ -65,8 +65,8 @@ it("links every main place from the header, marking where you are", () => {
   window.history.pushState(null, "", "/gk-lagbe");
   render(<App />);
   const banner = within(screen.getByRole("banner"));
-  expect(banner.getByRole("link", { name: /need a keeper/i })).toHaveAttribute("href", "/new");
-  expect(banner.getByRole("link", { name: /need an opponent/i })).toHaveAttribute("href", "/new/opponent");
+  expect(banner.getByRole("button", { name: /post/i })).toBeInTheDocument();
+  expect(banner.getByRole("link", { name: /game on/i })).toHaveAttribute("href", "https://footballsquad-mu.vercel.app");
   expect(banner.getByRole("link", { name: "GK Lagbe" })).toHaveAttribute("aria-current", "page");
   expect(banner.getByRole("link", { name: "Opponent Lagbe" })).toHaveAttribute("href", "/opponent-lagbe");
   expect(banner.getByRole("link", { name: "Opponent Lagbe" })).not.toHaveAttribute("aria-current");
